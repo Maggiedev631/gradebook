@@ -1889,6 +1889,12 @@ function dyText(dy,sid){
   out.push("","麻煩家長協助叮嚀，謝謝！","Please kindly remind your child. Thank you!");
   return out.join("\n");
 }
+function dyShort(dy,sid){const ex=[],miss=dyMissOf(dy,sid).map(dyCheckName),rc=S.dyShowRec?dyRecOf(dy.cls,sid):[];
+  if(dy.absent.includes(sid))ex.push("今天請假，老師會再安排補課。");
+  if(miss.length)ex.push(`未交作業：${miss.join("、")}，麻煩協助叮嚀補交。`);
+  if(rc.length)ex.push(`錄音未完成：${rc.map(x=>`${x.i.title}（${x.r.l}）`).join("、")}，麻煩協助叮嚀完成。`);
+  if((dy.notes[sid]||"").trim())ex.push(dy.notes[sid].trim());
+  return ex.join("\n")}
 function dyStat(dy){return dy.dirty?`<span class="pill p-miss">尚未儲存</span>`:dy.exists?`<span class="pill p-ok">已儲存${dy.savedAt?" · "+esc(fmtTs(dy.savedAt).slice(5)):""}${dy.by?" · "+esc(who(dy.by)):""}</span>`:`<span class="pill" style="background:var(--sunk);color:var(--muted)">這天還沒寫</span>`}
 function dyChips(field){const l=field==="prog"?DY_PROG:field==="next"?DY_NEXT:DY_HW;return `<div class="dychips">${l.map(p=>`<button type="button" class="dychip" data-dyins="${field}" data-p="${esc(p)}">＋ ${esc(p)}</button>`).join("")}</div>`}
 function vDiary(){
@@ -1936,7 +1942,7 @@ function vDiary(){
     </section>
     <section class="card stack">
       <div class="row between"><h3>個別訊息</h3><span class="sub">${flagged.length} 位</span></div>
-      <div class="sub">有請假、未交作業或個別備註的學生，會在全班訊息後面加上他的提醒。</div>
+      <div class="sub">有請假、未交作業或個別備註的學生。按「複製」只會複製他自己的提醒，可以直接貼給家長。</div>
       <div id="dyInd">${dyIndHtml(dy,flagged)}</div>
     </section>
     <section class="card stack"><h3>最近的聯絡簿</h3>
@@ -1989,7 +1995,7 @@ const dyTa={prog:"#dyProg",hw:"#dyHw",next:"#dyNext"};
 document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.dynav){const d=new Date((S.dyDate||todayStr())+"T00:00");d.setDate(d.getDate()+Number(b.dataset.dynav));S.dyDate=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;return render()}
   if(b.dataset.dyday){S.dyDate=b.dataset.dyday;window.scrollTo({top:0,behavior:"smooth"});return render()}
-  if(S.readOnly||!S.dy)return b.dataset.dycopy&&S.dy?copy(dyText(S.dy,b.dataset.dycopy==="all"?null:b.dataset.dycopy)):undefined;
+  if(S.readOnly||!S.dy)return b.dataset.dycopy&&S.dy?copy(b.dataset.dycopy==="all"?dyText(S.dy):dyShort(S.dy,b.dataset.dycopy)):undefined;
   const dy=S.dy;
   if(b.dataset.dyabs){const sid=b.dataset.dyabs;dy.absent=dy.absent.includes(sid)?dy.absent.filter(x=>x!==sid):[...dy.absent,sid];dy.dirty=true;return render()}
   if(b.dataset.dynohw){const sid=b.dataset.dynohw,c=dy.checks.find(x=>x.id===b.dataset.c);if(!c)return;c.nohw=c.nohw.includes(sid)?c.nohw.filter(x=>x!==sid):[...c.nohw,sid];dy.dirty=true;return render()}
@@ -2002,7 +2008,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
     await safe(()=>Store.set("items",nid,{cls:dy.cls,type:"speak",title,date:dy.date,results:{},full:100,pass:last?.pass??80,strict:!!last?.strict,noRetake:false,createdAt:Date.now(),createdBy:ME||null}),`已建立 Speaklens「${title}」`);return render()}
   if(b.dataset.dyins){const f=b.dataset.dyins,cur=dy[f];dy[f]=(cur&&!cur.endsWith("\n")?cur+"\n":cur)+b.dataset.p;dy.dirty=true;render();
     const ta=$(dyTa[f]);if(ta){ta.focus();const n=ta.value.length;ta.setSelectionRange(n,n)}return}
-  if(b.dataset.dycopy)return copy(dyText(dy,b.dataset.dycopy==="all"?null:b.dataset.dycopy));
+  if(b.dataset.dycopy)return copy(b.dataset.dycopy==="all"?dyText(dy):dyShort(dy,b.dataset.dycopy));
   if(b.id==="dySave")return dySave();
 });
 document.addEventListener("input",e=>{const t=e.target;if(!S.dy||S.tab!=="diary")return;const dy=S.dy;
