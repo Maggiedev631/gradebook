@@ -515,6 +515,17 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 .sptbl th.cdragging{opacity:.4}
 .sptbl th.dropl{box-shadow:inset 3px 0 0 var(--grape)}
 .sptbl th.dropr{box-shadow:inset -3px 0 0 var(--grape)}
+.sprank{display:grid}
+.sprow2{display:grid;grid-template-columns:150px 92px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:2px dotted var(--line)}
+.spnm{overflow-wrap:anywhere}
+.spcnt{display:flex;gap:6px}
+.spn{display:inline-grid;place-items:center;min-width:34px;height:30px;padding:0 6px;border-radius:10px;font-family:var(--f-num);font-weight:800;font-size:16px}
+.spn.none{background:#fff1cc;color:#b06a00;border:2px solid #f3c64d}
+.spn.low{background:var(--red-s);color:var(--red);border:2px solid #f2a7b3}
+.spleg .spn{min-width:22px;height:20px;font-size:12px;border-radius:6px;vertical-align:-3px}
+.spchips{display:flex;flex-wrap:wrap;gap:6px}
+.pill.spnone{background:#fff1cc;color:#9a5c00}
+@media (max-width:700px){.sprow2{grid-template-columns:1fr auto}.spchips{grid-column:1/-1}}
 .spov{border-top:2px dashed var(--line);padding-top:10px}
 .sprow{display:flex;flex-wrap:wrap;gap:6px}
 .spchip{border:2px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px;cursor:pointer}
@@ -2084,8 +2095,13 @@ function vSpeak(){const cl=classesList();if(!cl.length)return emptyBox("還沒�
     :`<div class="empty">${esc(c)} 還沒有 Speaklens 單元，用上面「新增單元」開始</div>`;
   const f=S.spF||"all",ocls=f==="all"?cl:cl.filter(k=>k===f);
   const secs=ocls.map(k=>{const st2=spStus(k),its=spUnits(k);if(!its.length)return "";
-    const rows=st2.map(s=>({s,o:its.filter(i=>status(i,s.id).out).map(i=>({i,l:status(i,s.id).l}))})).filter(x=>x.o.length);if(!rows.length)return "";
-    return `<div class="spov"><div class="row between"><b><span class="tag" style="${cv(clsColor(k))}">${esc(k)}</span></b><span class="sub">${rows.length} 位未完成</span></div>${rows.map(x=>`<div class="bookrow"><b style="min-width:110px">${esc(x.s.name)}</b><div class="row" style="gap:6px;flex:1">${x.o.map(o=>`<span class="pill p-${o.l.startsWith("未錄音")?"miss":"fail"}">${esc(o.i.title)}・${esc(o.l)}</span>`).join("")}</div></div>`).join("")}</div>`}).join("");
+    const rows=st2.map(s=>{const o=its.filter(i=>status(i,s.id).out).map(i=>{const r=res(i,s.id);return{i,l:status(i,s.id).l,none:r.sc==null}});return{s,none:o.filter(x=>x.none),low:o.filter(x=>!x.none)}}).filter(x=>x.none.length+x.low.length)
+      .sort((a,b)=>(b.none.length-a.none.length)||(b.low.length-a.low.length));if(!rows.length)return "";
+    const tn=rows.reduce((a,x)=>a+x.none.length,0),tl=rows.reduce((a,x)=>a+x.low.length,0);
+    return `<div class="spov"><div class="row between"><b><span class="tag" style="${cv(clsColor(k))}">${esc(k)}</span></b><span class="sub">${rows.length} 位未完成 · 未錄音 <b style="color:var(--amber)">${tn}</b> 項 · 未達標 <b style="color:var(--red)">${tl}</b> 項</span></div>
+      <div class="sprank">${rows.map(x=>`<div class="sprow2"><b class="spnm">${esc(x.s.name)}</b><span class="spcnt"><span class="spn none" title="未錄音">${x.none.length}</span><span class="spn low" title="未達標">${x.low.length}</span></span>
+        <div class="spchips">${x.none.map(o=>`<span class="pill spnone">${esc(o.i.title)}</span>`).join("")}${x.low.map(o=>`<span class="pill p-fail">${esc(o.i.title)}・${esc(o.l.replace("未達標 ",""))}</span>`).join("")}</div></div>`).join("")}</div>
+      <div class="sub spleg"><span class="spn none">N</span> 未錄音（還沒錄）　<span class="spn low">N</span> 未達標（錄了但分數不夠）　依「未錄音」最多的排前面</div></div>`}).join("");
   const io=`<div class="row" style="gap:8px">${us.length?`<button class="btn sm" data-spexp="1">⬇ 匯出 CSV</button>`:""}${S.readOnly?"":`<label class="btn sm sky" style="cursor:pointer">⬆ 匯入 CSV<input type="file" id="spImpFile" accept=".csv,.txt,text/csv" hidden></label>`}</div>`;
   const prev=S.imp.open&&S.tab==="speak"&&!S.readOnly?`<section class="card stack">${recImpHtml()}</section>`:"";
   return `${prev}<section class="card stack"><div class="row between"><h3>🎙 Speaklens 錄音登記</h3><div class="row" style="gap:12px"><span class="sub">直接在表格輸入，自動儲存</span>${io}</div></div>${chips}${add}
