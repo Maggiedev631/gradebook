@@ -1071,7 +1071,7 @@ function doneEvents(){const last=new Map(),put=(k,e)=>{const kk=dayOf(e.at)+"|"+
   S.items.forEach(i=>{const kind=kindOf(i);Object.keys(i.results||{}).concat(Object.keys(S.overlay[i.id]||{})).forEach(sid=>{const s=sById.get(sid);if(!s||s.cls!==i.cls&&false)return;
     const r=res(i,sid);logs(r).forEach(l=>{if(!l.at)return;let ok=null,cat=null,lbl="";
       if(l.a==="score"&&kind==="score"&&l.v!=null&&l.v!==""){const v=Number(l.v);if(!hasPass(i)||v>=Number(i.pass)||i.noRetake){ok=1;cat="exam";lbl=`成績 ${l.v}${i.full?" / "+i.full:""}${hasPass(i)&&v<Number(i.pass)?"（未達標・不需補考）":""}`}else ok=0}
-      else if(l.a==="mk"){const v=Number(l.v),pass=!hasPass(i)||v>=Number(i.pass)||i.noRetake;ok=1;cat="retake";lbl=`補考 ${l.v}${i.full?" / "+i.full:""}${pass?"":"（未達標）"}`;put(i.id+"|"+sid+"|mk|"+l.k,{at:l.at,ok,cat,lbl,pass,s,i,by:l.by,title:i.title,tag:typeOf(i).label,color:typeOf(i).color});return}
+      else if(l.a==="mk"){const v=Number(l.v),pass=!hasPass(i)||v>=Number(i.pass)||i.noRetake,orig=r.st==="absent"?"缺考":(r.sc??"—");ok=1;cat="retake";lbl=`原 ${orig} → 補考 ${l.v}${i.full?" / "+i.full:""}${pass?"":"（未達標）"}`;put(i.id+"|"+sid+"|mk|"+l.k,{at:l.at,ok,cat,lbl,pass,s,i,by:l.by,title:i.title,tag:typeOf(i).label,color:typeOf(i).color});return}
       else if(l.a==="st"){if(l.v==="done"){ok=1;cat="hw";lbl="已完成"}else ok=0}
       else if(l.a==="absok"){if(l.v){ok=1;cat="exam";lbl="缺考・不需補考"}else ok=0}
       else if(l.a==="absent"){ok=0}
@@ -1091,7 +1091,8 @@ function vDone(){const ev=doneEvents(),t=todayStr(),sel=S.doneDay||t;
   const days=[];{const end=new Date(sel+"T12:00:00");end.setDate(end.getDate()+Math.min(6,Math.round((new Date(t+"T12:00:00")-new Date(sel+"T12:00:00"))/864e5)));for(let k=13;k>=0;k--){const d=new Date(end);d.setDate(d.getDate()-k);days.push(dayOf(d))}}
   const list=ev.filter(e=>dayOf(e.at)===sel&&(!S.doneCls||e.s.cls===S.doneCls));
   const dayAll=ev.filter(e=>dayOf(e.at)===sel);
-  const dq=(S.doneQ||"").trim().toLowerCase(),shown0=(S.doneCat?list.filter(e=>e.cat===S.doneCat):list).filter(e=>!dq||e.s.name.toLowerCase().includes(dq)),nJ=shown0.filter(jDone).length,shown=S.jOnlyTodo?shown0.filter(e=>!jDone(e)):shown0;
+  const dq=(S.doneQ||"").trim().toLowerCase(),allD=dq&&!S.doneOneDay,qm=e=>!dq||e.s.name.toLowerCase().includes(dq)||String(e.s.cls).toLowerCase().includes(dq)||String(e.title||"").toLowerCase().includes(dq),
+    base=allD?ev.filter(e=>!S.doneCls||e.s.cls===S.doneCls):list,shown0=(S.doneCat?base.filter(e=>e.cat===S.doneCat):base).filter(qm),nJ=shown0.filter(jDone).length,shown=S.jOnlyTodo?shown0.filter(e=>!jDone(e)):shown0;
   const nRt=list.filter(e=>e.cat==="retake").length,nRtOk=list.filter(e=>e.cat==="retake"&&e.pass).length,nHw=list.filter(e=>e.cat==="hw").length,nMk=list.filter(e=>e.cat==="mk").length,nEx=list.filter(e=>e.cat==="exam").length;
   const clsN=[...new Set(dayAll.map(e=>e.s.cls))].sort((a,b)=>a.localeCompare(b,"zh-Hant",{numeric:true})).map(c=>[c,dayAll.filter(e=>e.s.cls===c&&e.cat!=="exam").length]);
   const nStu=new Set(list.map(e=>e.s.id)).size;
@@ -1108,10 +1109,11 @@ function vDone(){const ev=doneEvents(),t=todayStr(),sel=S.doneDay||t;
     </div>
     <div class="row between"><button class="btn sm ${S.doneCat==="exam"?"primary":""}" data-donecat="exam">另外：當天登記考試成績（達標）${nEx} 筆</button>${S.doneCat?`<button class="btn sm" data-donecat="">顯示全部 ${list.length} 筆</button>`:""}</div>
     ${clsN.length>1||S.doneCls?`<div class="catbar"><button class="cat" data-donecls="" aria-pressed="${!S.doneCls}">全部班級 <b>${dayAll.filter(e=>e.cat!=="exam").length}</b></button>${clsN.map(([c,n])=>`<button class="cat" style="${cv(clsColor(c))}" data-donecls="${esc(c)}" aria-pressed="${S.doneCls===c}">${esc(c)} <b>${n}</b></button>`).join("")}</div>`:""}
-    <div class="dsearch"><span>🔍</span><input id="doneQ" data-k="doneQ" type="search" placeholder="打英文名字找小朋友，例：Ella" value="${esc(S.doneQ||"")}" autocomplete="off">${dq?`<button class="btn sm" data-doneqclr="1">清除</button>`:""}</div>
-    ${dq&&!shown0.length?`<div class="empty" style="padding:24px"><b>這天沒有找到「${esc(S.doneQ)}」</b></div>`:""}
+    <div class="dsearch"><span>🔍</span><input id="doneQ" data-k="doneQ" type="search" placeholder="搜尋名字、班級或考試名稱，例：Ella、H5、U2L4" value="${esc(S.doneQ||"")}" autocomplete="off">${dq?`<button class="btn sm" data-doneqclr="1">清除</button>`:""}</div>
+    ${dq?`<div class="row" style="gap:8px"><div class="seg sm"><button data-doneoneday="" aria-pressed="${!S.doneOneDay}">全部日期</button><button data-doneoneday="1" aria-pressed="${!!S.doneOneDay}">只看 ${md(sel)}</button></div><span class="sub">找到 ${shown0.length} 筆${allD?"（最新的在上面）":""}</span></div>`:""}
+    ${dq&&!shown0.length?`<div class="empty" style="padding:24px"><b>${allD?"":"這天"}沒有找到「${esc(S.doneQ)}」</b></div>`:""}
     ${shown0.length?`<div class="row between jbar"><span><b>📒 教師日誌</b>　已登記 <b style="color:var(--mint)">${nJ}</b> / ${shown0.length}</span><div class="row">${S.readOnly?"":`<button class="btn sm" data-jall="1">${nJ===shown0.length?"全部取消":"全部打勾"}</button>`}<button class="btn sm ${S.jOnlyTodo?"primary":""}" data-jtodo="1">${S.jOnlyTodo?"顯示全部":"只看還沒登記的"}</button></div></div>`:""}
-    ${shown.length?`<div class="donelist">${shown.map(e=>`<div class="donerow ${jDone(e)?"jok":""}"><button class="jchk" data-jk="${esc(e.key)}" aria-pressed="${jDone(e)}" title="已登記到紙本教師日誌" ${S.readOnly?"disabled":""}>${jDone(e)?"✓":""}</button><span class="dtime">${hm(e.at)}</span><div class="dmain"><div><span class="carenm" style="font-size:19px">${esc(e.s.name)}</span> <span class="tag" style="${cv(clsColor(e.s.cls))}">${esc(e.s.cls)}</span></div>
+    ${shown.length?`<div class="donelist">${shown.map(e=>`<div class="donerow ${jDone(e)?"jok":""}"><button class="jchk" data-jk="${esc(e.key)}" aria-pressed="${jDone(e)}" title="已登記到紙本教師日誌" ${S.readOnly?"disabled":""}>${jDone(e)?"✓":""}</button><span class="dtime">${allD?`<small style="display:block;font-size:12px;color:var(--muted)">${md(dayOf(e.at))}</small>`:""}${hm(e.at)}</span><div class="dmain"><div><span class="carenm" style="font-size:19px">${esc(e.s.name)}</span> <span class="tag" style="${cv(clsColor(e.s.cls))}">${esc(e.s.cls)}</span></div>
       <div class="dsub"><span class="tag" style="${cv(e.color)}">${esc(e.tag)}</span> ${esc(e.title)} <b class="dres" style="${e.pass===false?"color:var(--red)":""}">${esc(e.lbl)}</b></div></div><span class="sub dby">${esc(who(e.by))}</span></div>`).join("")}</div>
       <div class="row" style="justify-content:flex-end"><button class="btn sm" data-donecopy="1">複製這天的紀錄</button></div>`:`${dq&&!shown0.length?"":`<div class="empty" style="padding:30px"><b>${shown0.length?"這天的都登記到日誌了 🎉":"這天沒有完成紀錄"}</b></div>`}`}
   </section>`}
@@ -2134,6 +2136,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-joinopen]"
 document.addEventListener("submit",async e=>{const f=e.target.closest("[data-joinf]");if(!f)return;e.preventDefault();const sid=f.dataset.joinf,d=f.querySelector(".joind").value,st=S.students.find(x=>x.id===sid);if(!d||!st)return;
   const n=S.items.filter(i=>{if(i.cls!==st.cls||!i.date||i.date>=d||!status(i,sid).out)return false;const r=res(i,sid);return r.sc==null&&!r.st&&!makeups(r).length}).length;S.joinOpen=null;
   await safe(()=>Store.update("students",sid,{joinDate:d}),`${st.name} 設為 ${md(d)} 入班，之前的 ${n} 項不用補了（已經有成績的照常保留）`);render()});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-doneoneday]");if(b){S.doneOneDay=!!b.dataset.doneoneday;render()}});
 /* 拖曳調整 Speaklens 學生順序 */
 const spClear=()=>document.querySelectorAll("tr.drop-above,tr.drop-below,tr.dragging").forEach(r=>r.classList.remove("drop-above","drop-below","dragging"));
 document.addEventListener("pointerdown",e=>{const h=e.target.closest(".sphandle");if(h&&!S.readOnly){const tr=h.closest("tr[data-sprow]");if(tr)tr.draggable=true}});
