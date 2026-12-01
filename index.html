@@ -1906,7 +1906,8 @@ function vDiary(){
   const prevHw=dyPrevHw(dy.cls,dy.date);
   return `<div class="dycols"><div class="stack" style="gap:18px">
     <section class="card stack">
-      <div class="row between"><div class="row"><button class="btn sm" data-dynav="-1" aria-label="前一天">‹</button>${dateField("dyDate",dy.date)}<button class="btn sm" data-dynav="1" aria-label="後一天">›</button>${dy.date!==todayStr()?`<button class="btn sm" data-dyday="${todayStr()}">今天</button>`:""}</div><span id="dyStat">${dyStat(dy)}</span></div>
+      <div class="row between"><div class="row"><button class="btn sm" data-dynav="-1" aria-label="前一天">‹</button>${dateField("dyDate",dy.date)}<button class="btn sm" data-dynav="1" aria-label="後一天">›</button>${dy.date!==todayStr()?`<button class="btn sm" data-dyday="${todayStr()}">今天</button>`:""}</div><span class="row" style="gap:8px">${dy.exists&&!ro?`<button class="btn sm" data-dymove="1" title="這份聯絡簿日期打錯了，搬到正確的日期">📅 改日期</button>`:""}<span id="dyStat">${dyStat(dy)}</span></span></div>
+      ${S.dyMoveOpen&&dy.exists&&!ro?`<form class="joinf" id="dyMoveF"><div class="sub">把 <b>${esc(fmtD(dy.date))}</b> 這份聯絡簿搬到正確的日期（自動建立的作業、補課日期也會一起改）：</div><div class="row" style="gap:6px"><input type="date" id="dyMoveTo" value="${esc(dy.date)}"><button class="btn primary sm" type="submit">搬過去</button><button class="btn sm" type="button" data-dymove="1">取消</button></div></form>`:""}
       ${drafts.length?`<div class="sub" style="color:var(--red)">還有未儲存的聯絡簿：${drafts.map(x=>`<button class="linkbtn" data-dyday="${x.date}">${esc(md(x.date))}</button>`).join("、")}</div>`:""}
       <label class="label" for="dyProg">🔺今日上課進度（一行一項）</label>
       <textarea id="dyProg" data-k="dyProg" data-keepv="1" rows="5" ${dis} placeholder="例：Unit 3 Lesson 2&#10;課本 Student Book p.24-26">${esc(dy.prog)}</textarea>
@@ -1987,6 +1988,24 @@ async function dySave(){
     else writeErr(e);
   }finally{inflight--;setSync();render()}
 }
+/* 聯絡簿改日期 */
+async function dyMove(to){const dy=S.dy;if(!dy||S.readOnly)return;const from=dy.date,c=dy.cls,old=diaryOf(c,from);if(!old||!to||to===from)return;
+  if(dy.dirty&&!await ask("這份還有沒儲存的修改，要先放棄修改再搬嗎？"))return;
+  const tgt=diaryOf(c,to),oldId=old.id||dyId(c,from),newId=dyId(c,to),now=Date.now();
+  if(tgt&&!await ask(`${fmtD(to)} 已經有一份聯絡簿（${esc(dyLines(tgt.prog)[0]||"沒有進度")}）。要用 ${fmtD(from)} 這份取代它嗎？原本那份會移到回收。`,"取代"))return;
+  inflight++;setSync();
+  try{
+    if(tgt){for(const ck of dyChecksOf(tgt)){const it=ck.itemId&&(S.allI||[]).find(i=>i.id===ck.itemId&&!i.deleted);if(it&&(it.fromDiary===newId||it.fromDiary===tgt.id))await Store.update("items",it.id,{deleted:true,deletedAt:now,deletedBy:ME||null})}
+      for(const mid of Object.values(tgt.mkIds||{})){const m=(S.allM||[]).find(x=>x.id===mid);if(m&&!m.deleted&&!m.done&&!(m.progDone||[]).length)await Store.update("makeups",m.id,{deleted:true,deletedAt:now,deletedBy:ME||null})}}
+    if(tgt&&tgt.id&&tgt.id!==newId)await Store.update("diary",tgt.id,{deleted:true,deletedAt:now,deletedBy:ME||null});
+    const {id:_i,...data}=old;await Store.set("diary",newId,{...data,date:to,deleted:false,updatedAt:now,by:ME||null,movedFrom:from});
+    for(const ck of dyChecksOf(old)){const it=ck.itemId&&(S.allI||[]).find(i=>i.id===ck.itemId&&!i.deleted);if(it)await Store.update("items",it.id,{date:to,fromDiary:newId})}
+    for(const mid of Object.values(old.mkIds||{})){const m=(S.allM||[]).find(x=>x.id===mid);if(m&&!m.deleted)await Store.update("makeups",m.id,{missDate:to,fromDiary:newId})}
+    await Store.update("diary",oldId,{deleted:true,deletedAt:now,deletedBy:ME||null,movedTo:to});
+    delete S.dyDrafts[c+"|"+from];delete S.dyDrafts[c+"|"+to];S.dyMoveOpen=false;S.dyDate=to;toast(`已把聯絡簿從 ${md(from)} 搬到 ${md(to)}`);
+  }catch(e){writeErr(e)}finally{inflight--;setSync();render()}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-dymove]");if(b){S.dyMoveOpen=!S.dyMoveOpen;render()}});
+document.addEventListener("submit",e=>{if(e.target.id!=="dyMoveF")return;e.preventDefault();dyMove($("#dyMoveTo").value)});
 /* 補課表單：選缺課日期時自動帶入聯絡簿進度 */
 function mkAutoFill(){const ta=$("#mkContent"),dv=$("#mkMiss");if(!ta||!dv)return;const d=diaryOf(S.cls,dv.value),cur=ta.value.trim(),wasAuto=ta.dataset.auto&&cur===ta.dataset.auto.trim(),h=$("#mkHint");
   if(d&&(!cur||wasAuto)){const c=dyMkContent({prog:d.prog||"",hw:d.hw||""});ta.value=c;ta.dataset.auto=c;if(h)h.textContent="已從聯絡簿帶入當天上課進度，可以再修改"}
