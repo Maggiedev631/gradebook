@@ -452,7 +452,7 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 .dyh.on{border-color:var(--yellow);background:var(--yellow-s)}
 .dyh span{color:var(--muted);font-size:13px;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dyh em{font-style:normal;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px}
-.dyh em.abs{background:var(--amber-s);color:var(--amber)}.dyh em.miss{background:var(--red-s);color:var(--red)}
+.dyh em.abs{background:var(--amber-s);color:var(--amber)}.dyh em.okk{background:var(--mint-s);color:var(--mint)}.dyh em.miss{background:var(--red-s);color:var(--red)}
 .dychecks{display:grid;gap:6px}
 .dycheck{display:flex;align-items:center;gap:8px}
 .dycheck input{flex:1;min-width:0}
@@ -1951,7 +1951,9 @@ function vDiary(){
       <div id="dyInd">${dyIndHtml(dy,flagged)}</div>
     </section>
     <section class="card stack"><h3>最近的聯絡簿</h3>
-      ${hist.length?`<div class="dyhist">${hist.map(x=>{const nm=new Set(dyChecksOf(x).flatMap(c=>c.nohw)).size;return `<button class="dyh ${x.date===dy.date?"on":""}" data-dyday="${x.date}"><b>${esc(fmtD(x.date))}</b><span>${esc(dyClean(dyLines(x.prog)[0]||"（未填進度）"))}</span>${(x.absent||[]).length?`<em class="abs">請假 ${(x.absent||[]).length}</em>`:""}${nm?`<em class="miss">未交 ${nm}</em>`:""}</button>`}).join("")}</div>`:`<div class="sub">這班還沒有聯絡簿紀錄</div>`}
+      ${hist.length?`<div class="dyhist">${hist.map(x=>{const ab=(x.absent||[]),abLeft=ab.filter(sid=>{const m=(S.allM||[]).find(z=>z.id===(x.mkIds||{})[sid]);return m&&!m.deleted&&!m.done}).length;
+        const miss=[];dyChecksOf(x).forEach(c=>{const it=c.itemId&&S.items.find(i=>i.id===c.itemId);c.nohw.forEach(sid=>{if(!it||status(it,sid).out)miss.push(sid)})});const nmAll=new Set(dyChecksOf(x).flatMap(c=>c.nohw)).size,nmLeft=new Set(miss).size;
+        return `<button class="dyh ${x.date===dy.date?"on":""}" data-dyday="${x.date}"><b>${esc(fmtD(x.date))}</b><span>${esc(dyClean(dyLines(x.prog)[0]||"（未填進度）"))}</span>${ab.length?(abLeft?`<em class="abs" title="請假 ${ab.length} 位，還有 ${abLeft} 位沒補課">待補課 ${abLeft}${abLeft<ab.length?`/${ab.length}`:""}</em>`:`<em class="okk">✓ 請假 ${ab.length} 已補課</em>`):""}${nmAll?(nmLeft?`<em class="miss" title="未交 ${nmAll} 位，還有 ${nmLeft} 位沒補交">未交 ${nmLeft}${nmLeft<nmAll?`/${nmAll}`:""}</em>`:`<em class="okk">✓ 作業已交齊</em>`):""}</button>`}).join("")}</div>`:`<div class="sub">這班還沒有聯絡簿紀錄</div>`}
     </section></div></div>`;
 }
 function dyIndHtml(dy,flagged){if(!flagged.length)return `<div class="sub">目前沒有</div>`;
