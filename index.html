@@ -488,6 +488,7 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 .gowe{display:flex;flex-wrap:wrap;gap:5px}
 .gowe .pill{font-size:12px}
 .garr{color:var(--muted);font-size:22px;align-self:center}
+.qaseg{margin-bottom:8px}.qaseg button{padding:6px 14px}.qaseg button[aria-pressed=true]{background:var(--grape);border-color:var(--grape);color:#fff}
 .joinf{margin-top:8px;padding:10px;border-radius:12px;background:var(--grape-s);display:grid;gap:6px}
 .exbtn{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px 8px;border-radius:8px;cursor:pointer;opacity:.5}
 .srow:hover .exbtn{opacity:1}.exbtn:hover{background:var(--red-s);color:var(--red)}
@@ -955,7 +956,7 @@ let QA=null;
 function findQA(key){const[iid,sid]=key.split("|"),s=S.students.find(x=>x.id===sid);if(!s)return null;
   if(iid.startsWith("mk_")){const m=(S.makeups||[]).find(x=>x.id===iid.slice(3));return m?{i:mkItem(m),s}:null}
   const i=S.items.find(x=>x.id===iid);return i?{i,s}:null}
-function openQA(key){QA=key;drawQA();$("#qa").hidden=false}
+function openQA(key){QA=key;S.qaMode="mk";drawQA();$("#qa").hidden=false}
 function drawQA(){const f=findQA(QA);if(!f){$("#qa").hidden=true;return}const{i,s}=f,st=status(i,s.id),t=typeOf(i),r=res(i,s.id),kind=kindOf(i);
   let body="";
   if(i._mk){body=`<div class="sub">缺課內容（勾選已經補完的部分）</div>${mkChecklist(i._mk)}
@@ -964,7 +965,10 @@ function drawQA(){const f=findQA(QA);if(!f){$("#qa").hidden=true;return}const{i,
   else if(i.noRetake&&r.st==="absent"){body=`<div class="sub">這個評量不需補考。學生後來有考的話可以輸入成績，否則按「完成」。</div>
     <div class="row"><input id="qaScore" class="score" type="number" step="any" inputmode="decimal" placeholder="成績"><button class="btn" data-qago="score">登記成績</button><button class="btn primary" data-qago="absentok">完成</button></div>`}
   else if(st.c==="miss"){body=`<div class="row"><input id="qaScore" class="score" type="number" step="any" inputmode="decimal" placeholder="成績"><button class="btn primary" data-qago="score">登記成績</button><button class="btn" data-qago="absent">標記缺考</button></div>`}
-  else{const mks=makeups(r);body=`<div class="sub">原始成績：${r.st==="absent"?"缺考":esc(r.sc??"—")}${mks.length?"　已補考："+mks.map(m=>md(m.date)+" "+esc(m.sc)).join("、"):""}</div>
+  else if(r.st==="absent"&&!makeups(r).length&&S.qaMode==="orig"){body=`<div class="seg qaseg"><button data-qamode="mk" aria-pressed="false">登記補考成績</button><button data-qamode="orig" aria-pressed="true">請假・直接登記成績</button></div>
+    <div class="sub">原本標「缺考」，登記後會直接變成這次考試的成績（不算補考）。</div>
+    <div class="row"><input id="qaScore" class="score" type="number" step="any" inputmode="decimal" placeholder="成績"><button class="btn primary" data-qago="score">登記成績</button></div>`}
+  else{const mks=makeups(r);body=`${r.st==="absent"&&!mks.length?`<div class="seg qaseg"><button data-qamode="mk" aria-pressed="true">登記補考成績</button><button data-qamode="orig" aria-pressed="false">請假・直接登記成績</button></div>`:""}<div class="sub">原始成績：${r.st==="absent"?"缺考":esc(r.sc??"—")}${mks.length?"　已補考："+mks.map(m=>md(m.date)+" "+esc(m.sc)).join("、"):""}</div>
     <div class="row"><span class="sub">補考日期</span>${dateField("qaDate",todayStr())}<input id="qaScore" class="score" type="number" step="any" inputmode="decimal" placeholder="補考成績"><button class="btn primary" data-qago="makeup">登記補考</button></div>`}
   $("#qaBox").innerHTML=`<div class="row between"><div><div class="label">快速登記</div><h3>${esc(s.name)}<span class="sub">　${esc(s.cls)}</span></h3></div><button class="btn sm" data-qago="close" aria-label="關閉">✕</button></div>
     <div class="qainfo"><span class="tag" style="${cv(t.color)}">${esc(t.label)}</span> <b>${esc(i._mk?"缺課 "+fmtD(i.date):i.title)}</b><div class="sub">${i._mk?"":esc(fmtD(i.date))+(i.full?` · 滿分 ${i.full}`:"")+(hasPass(i)?` · 及格 ${i.pass}`:"")+(i.noRetake?" · 不需補考":"")}</div>
@@ -2182,6 +2186,7 @@ document.addEventListener("submit",async e=>{const f=e.target.closest("[data-joi
   await safe(()=>Store.update("students",sid,{joinDate:d}),`${st.name} 設為 ${md(d)} 入班，之前的 ${n} 項不用補了（已經有成績的照常保留）`);render()});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-doneoneday]");if(b){S.doneOneDay=!!b.dataset.doneoneday;render()}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-owecat]");if(b){S.oweCat=S.oweCat===b.dataset.owecat?"":b.dataset.owecat;render()}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-qamode]");if(b){S.qaMode=b.dataset.qamode;drawQA();setTimeout(()=>$("#qaScore")?.focus(),0)}});
 /* 拖曳調整 Speaklens 學生順序 */
 const spClear=()=>document.querySelectorAll("tr.drop-above,tr.drop-below,tr.dragging").forEach(r=>r.classList.remove("drop-above","drop-below","dragging"));
 document.addEventListener("pointerdown",e=>{const h=e.target.closest(".sphandle");if(h&&!S.readOnly){const tr=h.closest("tr[data-sprow]");if(tr)tr.draggable=true}});
