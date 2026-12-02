@@ -588,7 +588,7 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 const CFG=window.FIREBASE_CONFIG||{};
 const FB_OK=!!(CFG.apiKey&&CFG.projectId&&window.firebase);
 let fs=null,auth=null;
-if(FB_OK){firebase.initializeApp(CFG);fs=firebase.firestore();auth=firebase.auth()}
+if(FB_OK){firebase.initializeApp(CFG);fs=firebase.firestore();try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(_){}auth=firebase.auth()}
 const Store={
   listen:(c,cb,err)=>fs.collection(c).onSnapshot(s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),err),
   newId:c=>fs.collection(c).doc().id,
@@ -1829,6 +1829,7 @@ async function importBackup(file){
 let unsubs=[];
 function start(){
   S.started=true;S.ready={s:false,i:false};backupTried=false;$("#nav").hidden=false;render();
+  clearTimeout(S.loadTimer);S.loadTimer=setTimeout(()=>{if(S.started&&!(S.ready.s&&S.ready.i))notice("<b>資料一直載入不出來。</b>可能是網路或瀏覽器擋住了連線：請先重新整理；不行的話換一個網路（例如手機熱點）或改用 Chrome 開啟。")},15000);
   const err=e=>{if(e&&e.code==="permission-denied"){notice("<b>這個 Gmail 沒有使用權限。</b>請管理老師把你的 Gmail 加進 Firebase 規則的名單，加好後重新整理。");$("#view").innerHTML=""}else notice("<b>資料連線中斷</b>，請重新整理頁面。")};
   unsubs.push(Store.listen("students",d=>{S.allS=d;S.students=d.filter(x=>!x.deleted);S.ready.s=true;render();maybeBackup()},err));
   unsubs.push(Store.listen("items",d=>{S.allI=d;S.items=d.filter(x=>!x.deleted);S.ready.i=true;render();maybeBackup()},err));
