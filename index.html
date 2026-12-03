@@ -155,7 +155,7 @@ textarea{width:100%;min-height:130px;resize:vertical}
 .blob svg{width:30px;height:30px;color:var(--yellow)}
 
 /* 摘要 */
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:18px}
 .stat{border-radius:20px;padding:14px 18px;background:var(--cs);color:var(--c)}
 .stat .label{color:inherit;opacity:.85}
 .stat .v{font-family:var(--f-num);font-size:34px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
@@ -746,7 +746,8 @@ function statsHtml(c){
   const st=studentsOf(c),it=itemsOf(c);let out=0,oi=0;st.forEach(s=>{out+=outstanding(s).length;oi+=outItems(s).length});
   const cells=st.length*it.length,pct=cells?Math.round((cells-oi)/cells*100):0;
   return `<div class="stats"><div class="stat" style="${cv("sky")}"><div class="label">學生</div><div class="v">${st.length}</div></div><div class="stat" style="${cv("grape")}"><div class="label">評量項目</div><div class="v">${it.length}</div></div>
-   <div class="stat" style="${cv(out?"pink":"mint")}"><div class="label">待補項目</div><div class="v">${out}</div></div><div class="stat" style="${cv("mint")}"><div class="label">整體完成率</div><div class="v">${pct}<small>%</small></div></div></div>`;
+   <div class="stat" style="${cv(out?"pink":"mint")}"><div class="label">待補項目</div><div class="v">${out}</div></div><div class="stat" style="${cv("mint")}"><div class="label">整體完成率</div><div class="v">${pct}<small>%</small></div></div>
+   ${(()=>{const up=it.filter(i=>kindOf(i)==="score"&&!isRecS(i)&&(!i.uploaded||upStale(i)));return `<div class="stat" style="${cv(up.length?"orange":"mint")}" title="${esc(up.map(i=>i.title).join("、")||"全部都上傳了")}"><div class="label">未上傳 App</div><div class="v">${up.length}<small> 項</small></div></div>`})()}</div>`;
 }
 function ring(n,t,col){const p=t?n/t:0,C=2*Math.PI*21;return `<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="21" fill="none" stroke="var(--sunk)" stroke-width="7"/><circle cx="27" cy="27" r="21" fill="none" stroke="var(--${p>=1?"ok":col})" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 27 27)"/></svg>`}
 
