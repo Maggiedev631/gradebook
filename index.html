@@ -489,6 +489,7 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 .gowe .pill{font-size:12px}
 .garr{color:var(--muted);font-size:22px;align-self:center}
 .qaseg{margin-bottom:8px}.qaseg button{padding:6px 14px}.qaseg button[aria-pressed=true]{background:var(--grape);border-color:var(--grape);color:#fff}
+.cat.sub{font-size:12.5px;padding:3px 10px;opacity:.9}
 .dugrp{display:grid;gap:4px;margin-top:6px}.duday{font-weight:800;font-size:17px;padding:6px 2px;border-bottom:2px solid var(--line)}
 .joinf{margin-top:8px;padding:10px;border-radius:12px;background:var(--grape-s);display:grid;gap:6px}
 .exbtn{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px 8px;border-radius:8px;cursor:pointer;opacity:.5}
@@ -1110,7 +1111,7 @@ function vDone(){const ev=doneEvents(),t=todayStr(),sel=S.doneDay||t;
   const list=ev.filter(e=>dayOf(e.at)===sel&&(!S.doneCls||e.s.cls===S.doneCls));
   const dayAll=ev.filter(e=>dayOf(e.at)===sel);
   const dq=(S.doneQ||"").trim().toLowerCase(),allD=dq&&!S.doneOneDay,qm=e=>!dq||e.s.name.toLowerCase().includes(dq)||String(e.s.cls).toLowerCase().includes(dq)||String(e.title||"").toLowerCase().includes(dq),
-    base=allD?ev.filter(e=>!S.doneCls||e.s.cls===S.doneCls):list,shown0=(S.doneCat?base.filter(e=>e.cat===S.doneCat):base).filter(qm),nJ=shown0.filter(jDone).length,shown=S.jOnlyTodo?shown0.filter(e=>!jDone(e)):shown0;S._doneShown=shown0;
+    base=allD?ev.filter(e=>!S.doneCls||e.s.cls===S.doneCls):list,shown0=(S.doneCat?base.filter(e=>e.cat===S.doneCat):base).filter(qm).filter(e=>!dq||doneTagOk(e)),nJ=shown0.filter(jDone).length,shown=S.jOnlyTodo?shown0.filter(e=>!jDone(e)):shown0;S._doneShown=shown0;
   const catBase=(allD?ev.filter(e=>!S.doneCls||e.s.cls===S.doneCls):list).filter(qm),catN=k=>catBase.filter(e=>e.cat===k).length;
   const nRt=list.filter(e=>e.cat==="retake").length,nRtOk=list.filter(e=>e.cat==="retake"&&e.pass).length,nHw=list.filter(e=>e.cat==="hw").length,nMk=list.filter(e=>e.cat==="mk").length,nEx=list.filter(e=>e.cat==="exam").length;
   const clsN=[...new Set(dayAll.map(e=>e.s.cls))].sort((a,b)=>a.localeCompare(b,"zh-Hant",{numeric:true})).map(c=>[c,dayAll.filter(e=>e.s.cls===c&&e.cat!=="exam").length]);
@@ -1130,21 +1131,27 @@ function vDone(){const ev=doneEvents(),t=todayStr(),sel=S.doneDay||t;
     ${clsN.length>1||S.doneCls?`<div class="catbar"><button class="cat" data-donecls="" aria-pressed="${!S.doneCls}">全部班級 <b>${dayAll.filter(e=>e.cat!=="exam").length}</b></button>${clsN.map(([c,n])=>`<button class="cat" style="${cv(clsColor(c))}" data-donecls="${esc(c)}" aria-pressed="${S.doneCls===c}">${esc(c)} <b>${n}</b></button>`).join("")}</div>`:""}
     <div class="dsearch"><span>🔍</span><input id="doneQ" data-k="doneQ" type="search" placeholder="搜尋名字、班級或考試名稱，例：Ella、H5、U2L4" value="${esc(S.doneQ||"")}" autocomplete="off">${dq?`<button class="btn sm" data-doneqclr="1">清除</button>`:""}</div>
     ${dq?`<div class="row" style="gap:8px"><div class="seg sm"><button data-doneoneday="" aria-pressed="${!S.doneOneDay}">全部日期</button><button data-doneoneday="1" aria-pressed="${!!S.doneOneDay}">只看 ${md(sel)}</button></div><span class="sub">找到 ${shown0.length} 筆${allD?"（最新的在上面）":""}</span></div>
-    <div class="catbar"><button class="cat" data-donecat="" aria-pressed="${!S.doneCat}">全部 <b>${catBase.length}</b></button>${[["hw","作業・錄音","orange"],["retake","補考","pink"],["mk","補課","sky"]].map(([k,l,c])=>`<button class="cat" style="${cv(c)}" data-donecat="${k}" aria-pressed="${S.doneCat===k}">${l} <b>${catN(k)}</b></button>`).join("")}</div>`:""}
+    ${doneTagBar(catBase)}`:""}
     ${dq&&!shown0.length?`<div class="empty" style="padding:24px"><b>${allD?"":"這天"}沒有找到「${esc(S.doneQ)}」</b></div>`:""}
     ${shown0.length?`<div class="row between jbar"><span><b>📒 教師日誌</b>　已登記 <b style="color:var(--mint)">${nJ}</b> / ${shown0.length}</span><div class="row">${S.readOnly?"":`<button class="btn sm ${nJ===shown0.length?"":"primary"}" data-jall="1">${nJ===shown0.length?"全部取消":`✓ 這 ${shown0.length} 筆全部登記完成`}</button>`}<button class="btn sm ${S.jOnlyTodo?"primary":""}" data-jtodo="1">${S.jOnlyTodo?"顯示全部":"只看還沒登記的"}</button></div></div>`:""}
     ${shown.length?`<div class="donelist">${shown.map(e=>doneRow(e,allD)).join("")}</div>
       <div class="row" style="justify-content:flex-end"><button class="btn sm" data-donecopy="1">複製這天的紀錄</button></div>`:`${dq&&!shown0.length?"":`<div class="empty" style="padding:30px"><b>${shown0.length?"這天的都登記到日誌了 🎉":"這天沒有完成紀錄"}</b></div>`}`}
   </section>`}`}
+/* 依考試類型細分（單元考、1200單字小考、Speaklens…），補考／補課另外分 */
+const doneTagKey=e=>e.cat==="mk"?"補課":e.tag;
+function doneTagOk(e){if(!S.doneTag)return true;const[k,sub]=S.doneTag.split("|");return doneTagKey(e)===k&&(!sub||(sub==="rt")===(e.cat==="retake"))}
+function doneTagBar(list){const m=new Map();list.forEach(e=>{const k=doneTagKey(e),o=m.get(k)||{k,c:e.color,n:0,rt:0};o.n++;if(e.cat==="retake")o.rt++;m.set(k,o)});
+  if(S.doneTag&&!m.has(S.doneTag.split("|")[0]))S.doneTag="";
+  return `<div class="catbar"><button class="cat" data-donetag="" aria-pressed="${!S.doneTag}">全部 <b>${list.length}</b></button>${[...m.values()].sort((a,b)=>b.n-a.n).map(o=>`<button class="cat" style="${cv(o.c)}" data-donetag="${esc(o.k)}" aria-pressed="${S.doneTag===o.k}">${esc(o.k)} <b>${o.n}</b></button>${o.rt&&o.rt<o.n?`<button class="cat sub" style="${cv(o.c)}" data-donetag="${esc(o.k)}|rt" aria-pressed="${S.doneTag===o.k+"|rt"}">└ 補考 <b>${o.rt}</b></button>`:""}`).join("")}</div>`}
 function doneRow(e,showD){return `<div class="donerow ${jDone(e)?"jok":""}"><button class="jchk" data-jk="${esc(e.key)}" aria-pressed="${jDone(e)}" title="已登記到紙本教師日誌" ${S.readOnly?"disabled":""}>${jDone(e)?"✓":""}</button><span class="dtime">${showD?`<small style="display:block;font-size:12px;color:var(--muted)">${md(dayOf(e.at))}</small>`:""}${hm(e.at)}</span><div class="dmain"><div><span class="carenm" style="font-size:19px">${esc(e.s.name)}</span> <span class="tag" style="${cv(clsColor(e.s.cls))}">${esc(e.s.cls)}</span></div>
       <div class="dsub"><span class="tag" style="${cv(e.color)}">${esc(e.tag)}</span> ${esc(e.title)} <b class="dres" style="${e.pass===false?"color:var(--red)":""}">${esc(e.lbl)}</b></div></div><span class="sub dby">${esc(who(e.by))}</span></div>`}
 /* 還沒登記到教師日誌（跨日期，依班級） */
 function vUndone(ev){const pend=ev.filter(e=>!jDone(e)),cls=[...new Set(pend.map(e=>e.s.cls))].sort((a,b)=>a.localeCompare(b,"zh-Hant",{numeric:true}));
-  const c=cls.includes(S.duCls)?S.duCls:"",byC=c?pend.filter(e=>e.s.cls===c):pend,catN=k=>byC.filter(e=>e.cat===k).length,list=S.doneCat?byC.filter(e=>e.cat===S.doneCat):byC;S._doneShown=list;
+  const c=cls.includes(S.duCls)?S.duCls:"",byC=c?pend.filter(e=>e.s.cls===c):pend,list=byC.filter(e=>doneTagOk(e));S._doneShown=list;
   const days=[...new Set(list.map(e=>dayOf(e.at)))];
   return `<section class="card stack" style="margin-top:18px"><div class="row between"><div><h2 style="display:inline;font-size:24px">📒 還沒登記到教師日誌</h2> <span class="sub">全部日期 · 共 ${pend.length} 筆</span></div><button class="btn sm" data-undone="0">‹ 回到每日紀錄</button></div>
     ${pend.length?`<div class="catbar"><button class="cat" data-ducls="" aria-pressed="${!c}">全部班級 <b>${pend.length}</b></button>${cls.map(k=>`<button class="cat" style="${cv(clsColor(k))}" data-ducls="${esc(k)}" aria-pressed="${c===k}">${esc(k)} <b>${pend.filter(e=>e.s.cls===k).length}</b></button>`).join("")}</div>
-    <div class="catbar"><button class="cat" data-donecat="" aria-pressed="${!S.doneCat}">全部 <b>${byC.length}</b></button>${[["hw","作業・錄音","orange"],["retake","補考","pink"],["mk","補課","sky"]].map(([k,l,cc])=>`<button class="cat" style="${cv(cc)}" data-donecat="${k}" aria-pressed="${S.doneCat===k}">${l} <b>${catN(k)}</b></button>`).join("")}</div>
+    ${doneTagBar(byC)}
     ${list.length?`<div class="row between jbar"><span><b>${c?esc(c)+" ":""}還有 ${list.length} 筆沒登記</b>　登記到紙本後打勾，打完勾就會從這裡消失</span>${S.readOnly?"":`<button class="btn sm primary" data-jall="1">✓ 這 ${list.length} 筆全部登記完成</button>`}</div>
       ${days.map(d=>`<div class="dugrp"><div class="duday">${esc(fmtD(d))} <span class="sub">${list.filter(e=>dayOf(e.at)===d).length} 筆</span></div><div class="donelist">${list.filter(e=>dayOf(e.at)===d).map(e=>doneRow(e,false)).join("")}</div></div>`).join("")}
       <div class="row" style="justify-content:flex-end"><button class="btn sm" data-ducopy="1">複製這些紀錄</button></div>`:`<div class="empty" style="padding:30px"><b>這個分類都登記完了 🎉</b></div>`}`
@@ -2208,6 +2215,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-undone],[d
   if(b.dataset.undone!==undefined){S.doneUndone=b.dataset.undone==="1";S.doneCat=null;window.scrollTo({top:0,behavior:"smooth"});return render()}
   if(b.dataset.ducls!==undefined){S.duCls=b.dataset.ducls;return render()}
   if(b.dataset.ducopy){const l=(S._doneShown||[]).slice().reverse();return copy(`【還沒登記到教師日誌${S.duCls?"・"+S.duCls:""}】共 ${l.length} 筆\n\n`+l.map(e=>`${md(dayOf(e.at))} ${hm(e.at)} ${e.s.name}（${e.s.cls}）${e.tag} ${e.title}：${e.lbl}`).join("\n"))}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-donetag]");if(b){S.doneTag=S.doneTag===b.dataset.donetag?"":b.dataset.donetag;render()}});
 /* 拖曳調整 Speaklens 學生順序 */
 const spClear=()=>document.querySelectorAll("tr.drop-above,tr.drop-below,tr.dragging").forEach(r=>r.classList.remove("drop-above","drop-below","dragging"));
 document.addEventListener("pointerdown",e=>{const h=e.target.closest(".sphandle");if(h&&!S.readOnly){const tr=h.closest("tr[data-sprow]");if(tr)tr.draggable=true}});
