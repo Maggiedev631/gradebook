@@ -489,6 +489,7 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 .gowe .pill{font-size:12px}
 .garr{color:var(--muted);font-size:22px;align-self:center}
 .qaseg{margin-bottom:8px}.qaseg button{padding:6px 14px}.qaseg button[aria-pressed=true]{background:var(--grape);border-color:var(--grape);color:#fff}
+.stubar .cat small{opacity:.7;font-size:11px}
 .cat.sub{font-size:12.5px;padding:3px 10px;opacity:.9}
 .dugrp{display:grid;gap:4px;margin-top:6px}.duday{font-weight:800;font-size:17px;padding:6px 2px;border-bottom:2px solid var(--line)}
 .joinf{margin-top:8px;padding:10px;border-radius:12px;background:var(--grape-s);display:grid;gap:6px}
@@ -1147,13 +1148,18 @@ function doneRow(e,showD){return `<div class="donerow ${jDone(e)?"jok":""}"><but
       <div class="dsub"><span class="tag" style="${cv(e.color)}">${esc(e.tag)}</span> ${esc(e.title)} <b class="dres" style="${e.pass===false?"color:var(--red)":""}">${esc(e.lbl)}</b></div></div><span class="sub dby">${esc(who(e.by))}</span></div>`}
 /* 還沒登記到教師日誌（跨日期，依班級） */
 function vUndone(ev){const pend=ev.filter(e=>!jDone(e)),cls=[...new Set(pend.map(e=>e.s.cls))].sort((a,b)=>a.localeCompare(b,"zh-Hant",{numeric:true}));
-  const c=cls.includes(S.duCls)?S.duCls:"",byC=c?pend.filter(e=>e.s.cls===c):pend,list=byC.filter(e=>doneTagOk(e));S._doneShown=list;
-  const days=[...new Set(list.map(e=>dayOf(e.at)))];
+  const c=cls.includes(S.duCls)?S.duCls:"",byC=c?pend.filter(e=>e.s.cls===c):pend,list0=byC.filter(e=>doneTagOk(e));
+  const sOrd=new Map();S.students.slice().sort((a,b)=>a.cls.localeCompare(b.cls,"zh-Hant",{numeric:true})||(Number(a.seat)||999)-(Number(b.seat)||999)||a.name.localeCompare(b.name)).forEach((x,k)=>sOrd.set(x.id,k));
+  const stuIds=[...new Set(list0.map(e=>e.s.id))].sort((a,b)=>sOrd.get(a)-sOrd.get(b)),su=stuIds.includes(S.duStu)?S.duStu:"",list=su?list0.filter(e=>e.s.id===su):list0;S._doneShown=list;
+  const days=[...new Set(list.map(e=>dayOf(e.at)))],byStu=S.duBy!=="day";
   return `<section class="card stack" style="margin-top:18px"><div class="row between"><div><h2 style="display:inline;font-size:24px">📒 還沒登記到教師日誌</h2> <span class="sub">全部日期 · 共 ${pend.length} 筆</span></div><button class="btn sm" data-undone="0">‹ 回到每日紀錄</button></div>
     ${pend.length?`<div class="catbar"><button class="cat" data-ducls="" aria-pressed="${!c}">全部班級 <b>${pend.length}</b></button>${cls.map(k=>`<button class="cat" style="${cv(clsColor(k))}" data-ducls="${esc(k)}" aria-pressed="${c===k}">${esc(k)} <b>${pend.filter(e=>e.s.cls===k).length}</b></button>`).join("")}</div>
     ${doneTagBar(byC)}
+    ${stuIds.length>1?`<div class="catbar stubar"><button class="cat" data-dustu="" aria-pressed="${!su}">全部小朋友 <b>${list0.length}</b></button>${stuIds.map(id=>{const st=S.students.find(x=>x.id===id);return `<button class="cat" data-dustu="${id}" aria-pressed="${su===id}">${esc(st?.name||"")}${c?"":` <small>${esc(st?.cls||"")}</small>`} <b>${list0.filter(e=>e.s.id===id).length}</b></button>`}).join("")}</div>`:""}
     ${list.length?`<div class="row between jbar"><span><b>${c?esc(c)+" ":""}還有 ${list.length} 筆沒登記</b>　登記到紙本後打勾，打完勾就會從這裡消失</span>${S.readOnly?"":`<button class="btn sm primary" data-jall="1">✓ 這 ${list.length} 筆全部登記完成</button>`}</div>
-      ${days.map(d=>`<div class="dugrp"><div class="duday">${esc(fmtD(d))} <span class="sub">${list.filter(e=>dayOf(e.at)===d).length} 筆</span></div><div class="donelist">${list.filter(e=>dayOf(e.at)===d).map(e=>doneRow(e,false)).join("")}</div></div>`).join("")}
+      <div class="row" style="gap:8px"><span class="sub">排列方式</span><div class="seg sm"><button data-duby="stu" aria-pressed="${byStu}">依小朋友</button><button data-duby="day" aria-pressed="${!byStu}">依日期</button></div></div>
+      ${byStu?stuIds.filter(id=>list.some(e=>e.s.id===id)).map(id=>{const l=list.filter(e=>e.s.id===id).slice().sort((a,b)=>a.at-b.at),st=l[0].s;return `<div class="dugrp"><div class="duday row between"><span>${esc(st.name)} <span class="tag" style="${cv(clsColor(st.cls))}">${esc(st.cls)}</span> <span class="sub">${l.length} 筆</span></span>${S.readOnly?"":`<button class="btn sm" data-jstu="${id}">✓ ${esc(st.name)} 全部登記</button>`}</div><div class="donelist">${l.map(e=>doneRow(e,true)).join("")}</div></div>`}).join("")
+      :days.map(d=>`<div class="dugrp"><div class="duday">${esc(fmtD(d))} <span class="sub">${list.filter(e=>dayOf(e.at)===d).length} 筆</span></div><div class="donelist">${list.filter(e=>dayOf(e.at)===d).map(e=>doneRow(e,false)).join("")}</div></div>`).join("")}
       <div class="row" style="justify-content:flex-end"><button class="btn sm" data-ducopy="1">複製這些紀錄</button></div>`:`<div class="empty" style="padding:30px"><b>這個分類都登記完了 🎉</b></div>`}`
     :`<div class="empty" style="padding:30px"><b>全部都登記到教師日誌了 🎉</b></div>`}</section>`}
 function doneText(){const sel=S.doneDay||todayStr(),l=doneEvents().filter(e=>dayOf(e.at)===sel&&(!S.doneCls||e.s.cls===S.doneCls)).reverse();
@@ -2211,9 +2217,13 @@ document.addEventListener("submit",async e=>{const f=e.target.closest("[data-joi
 document.addEventListener("click",e=>{const b=e.target.closest("[data-doneoneday]");if(b){S.doneOneDay=!!b.dataset.doneoneday;render()}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-owecat]");if(b){S.oweCat=S.oweCat===b.dataset.owecat?"":b.dataset.owecat;render()}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-qamode]");if(b){S.qaMode=b.dataset.qamode;drawQA();setTimeout(()=>$("#qaScore")?.focus(),0)}});
+document.addEventListener("click",async e=>{const x=e.target.closest("[data-dustu],[data-duby],[data-jstu]");if(!x)return;
+  if(x.dataset.dustu!==undefined){S.duStu=S.duStu===x.dataset.dustu?"":x.dataset.dustu;return render()}
+  if(x.dataset.duby){S.duBy=x.dataset.duby;return render()}
+  if(x.dataset.jstu&&!S.readOnly){const l=(S._doneShown||[]).filter(ev=>ev.s.id===x.dataset.jstu&&!jDone(ev));safe(async()=>{for(const ev of l)await Store.set("jlog",jid(ev.key),{at:Date.now(),by:ME||null,key:ev.key})},`已登記 ${l.length} 筆`)}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-undone],[data-ducls],[data-ducopy]");if(!b)return;
   if(b.dataset.undone!==undefined){S.doneUndone=b.dataset.undone==="1";S.doneCat=null;window.scrollTo({top:0,behavior:"smooth"});return render()}
-  if(b.dataset.ducls!==undefined){S.duCls=b.dataset.ducls;return render()}
+  if(b.dataset.ducls!==undefined){S.duCls=b.dataset.ducls;S.duStu="";return render()}
   if(b.dataset.ducopy){const l=(S._doneShown||[]).slice().reverse();return copy(`【還沒登記到教師日誌${S.duCls?"・"+S.duCls:""}】共 ${l.length} 筆\n\n`+l.map(e=>`${md(dayOf(e.at))} ${hm(e.at)} ${e.s.name}（${e.s.cls}）${e.tag} ${e.title}：${e.lbl}`).join("\n"))}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-donetag]");if(b){S.doneTag=S.doneTag===b.dataset.donetag?"":b.dataset.donetag;render()}});
 /* 拖曳調整 Speaklens 學生順序 */
