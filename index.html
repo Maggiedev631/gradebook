@@ -519,6 +519,8 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 .sptbl th.cdragging{opacity:.4}
 .sptbl th.dropl{box-shadow:inset 3px 0 0 var(--grape)}
 .sptbl th.dropr{box-shadow:inset -3px 0 0 var(--grape)}
+.spjump{border:0;cursor:pointer;font-weight:800}.spjump:hover{filter:brightness(.95);text-decoration:underline}
+.spov{scroll-margin-top:16px}
 .sprank{display:grid}
 .sprow2{display:grid;grid-template-columns:150px 92px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:2px dotted var(--line)}
 .spnm{overflow-wrap:anywhere}
@@ -2159,7 +2161,7 @@ function vSpeak(){const cl=classesList();if(!cl.length)return emptyBox("還沒�
     const rows=st2.map(s=>{const o=its.filter(i=>status(i,s.id).out).map(i=>{const r=res(i,s.id);return{i,l:status(i,s.id).l,none:r.sc==null}});return{s,none:o.filter(x=>x.none),low:o.filter(x=>!x.none)}}).filter(x=>x.none.length+x.low.length)
       .sort((a,b)=>(b.none.length-a.none.length)||(b.low.length-a.low.length));if(!rows.length)return "";
     const tn=rows.reduce((a,x)=>a+x.none.length,0),tl=rows.reduce((a,x)=>a+x.low.length,0);
-    return `<div class="spov"><div class="row between"><b><span class="tag" style="${cv(clsColor(k))}">${esc(k)}</span></b><span class="sub">${rows.length} 位未完成 · 未錄音 <b style="color:var(--amber)">${tn}</b> 項 · 未達標 <b style="color:var(--red)">${tl}</b> 項</span></div>
+    return `<div class="spov" id="spov-${esc(k)}"><div class="row between"><b><button class="tag spjump" style="${cv(clsColor(k))}" data-spjump="${esc(k)}" title="跳到 ${esc(k)} 的登記表格">${esc(k)} ↑ 去登記</button></b><span class="sub">${rows.length} 位未完成 · 未錄音 <b style="color:var(--amber)">${tn}</b> 項 · 未達標 <b style="color:var(--red)">${tl}</b> 項</span></div>
       <div class="sprank">${rows.map(x=>`<div class="sprow2"><b class="spnm">${esc(x.s.name)}</b><span class="spcnt"><span class="spn none" title="未錄音">${x.none.length}</span><span class="spn low" title="未達標">${x.low.length}</span></span>
         <div class="spchips">${x.none.map(o=>`<span class="pill spnone">${esc(o.i.title)}</span>`).join("")}${x.low.map(o=>`<span class="pill p-fail">${esc(o.i.title)}・${esc(o.l.replace("未達標 ",""))}</span>`).join("")}</div></div>`).join("")}</div>
       <div class="sub spleg"><span class="spn none">N</span> 未錄音（還沒錄）　<span class="spn low">N</span> 未達標（錄了但分數不夠）　依「未錄音」最多的排前面</div></div>`}).join("");
@@ -2168,7 +2170,8 @@ function vSpeak(){const cl=classesList();if(!cl.length)return emptyBox("還沒�
   return `${prev}<section class="card stack"><div class="row between"><h3>🎙 Speaklens 錄音登記</h3><div class="row" style="gap:12px"><span class="sub">直接在表格輸入，自動儲存</span>${io}</div></div>${chips}${add}
       <div class="hint">每格填<b>平均分數</b>；有勾「逐題」的單元，右邊小格填<b>幾題沒過</b>（全部過就空白）。沒錄音留空白。按 Enter 跳到下一位，打錯按 ⌘Z 復原。按住名字左邊的 ⠿ 可以拖曳調整學生順序，按住單元上方的 ⠿ 可以左右拖曳單元，× 可以刪除單元。重錄、請假請點單元名稱進登記頁。<span class="spkey"><i class="ok"></i>完成 <i class="fail"></i>未達標 <i class="miss"></i>未錄音</span></div>
       ${table}</section>
-    <section class="card stack"><div class="row between"><h3>還沒完成的學生</h3><select id="spF" aria-label="篩選班級"><option value="all">全部班級</option>${cl.map(k=>`<option value="${esc(k)}" ${f===k?"selected":""}>${esc(k)}</option>`).join("")}</select></div>
+    <section class="card stack" id="spOut"><div class="row between"><h3>還沒完成的學生</h3><select id="spF" aria-label="篩選班級"><option value="all">全部班級</option>${cl.map(k=>`<option value="${esc(k)}" ${f===k?"selected":""}>${esc(k)}</option>`).join("")}</select></div>
+      ${secs&&f==="all"?`<div class="catbar"><span class="sub">快速跳到：</span>${ocls.filter(k=>secs.includes(`id="spov-${esc(k)}"`)).map(k=>`<button class="cat" style="${cv(clsColor(k))}" data-spgo="${esc(k)}">${esc(k)}</button>`).join("")}</div>`:""}
       ${secs||`<div class="sub">目前沒有未完成的 Speaklens 🎉</div>`}</section>`}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-spcls]");if(b){S.spCls=b.dataset.spcls;render()}});
 /* Speaklens CSV 匯出／匯入 */
@@ -2227,6 +2230,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-undone],[d
   if(b.dataset.ducls!==undefined){S.duCls=b.dataset.ducls;S.duStu="";return render()}
   if(b.dataset.ducopy){const l=(S._doneShown||[]).slice().reverse();return copy(`【還沒登記到教師日誌${S.duCls?"・"+S.duCls:""}】共 ${l.length} 筆\n\n`+l.map(e=>`${md(dayOf(e.at))} ${hm(e.at)} ${e.s.name}（${e.s.cls}）${e.tag} ${e.title}：${e.lbl}`).join("\n"))}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-donetag]");if(b){S.doneTag=S.doneTag===b.dataset.donetag?"":b.dataset.donetag;render()}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-spjump],[data-spgo]");if(!b)return;
+  if(b.dataset.spjump){S.spCls=b.dataset.spjump;render();const t=document.querySelector(".sptblwrap")||document.querySelector("#spAddF");(t?.closest(".card")||t)?.scrollIntoView({behavior:"smooth",block:"start"});return}
+  const t=document.getElementById("spov-"+b.dataset.spgo);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})});
 /* 拖曳調整 Speaklens 學生順序 */
 const spClear=()=>document.querySelectorAll("tr.drop-above,tr.drop-below,tr.dragging").forEach(r=>r.classList.remove("drop-above","drop-below","dragging"));
 document.addEventListener("pointerdown",e=>{const h=e.target.closest(".sphandle");if(h&&!S.readOnly){const tr=h.closest("tr[data-sprow]");if(tr)tr.draggable=true}});
