@@ -1905,7 +1905,7 @@ const dyRecTitle=l=>{const t=dyClean(l).replace(/^speaklens\s*/i,"").replace(/^(
 const dyNorm=t=>String(t||"").toLowerCase().replace(/[\s\-_–—]/g,"");
 function dyRecPending(dy){const have=new Set(itemsOf(dy.cls).filter(isRecS).map(i=>dyNorm(i.title)));return [...new Set(dyLines(dy.hw).filter(dyIsRec).map(dyRecTitle))].filter(t=>!have.has(dyNorm(t)))}
 function dyPrevHw(c,d){const p=(S.diary||[]).filter(x=>x.cls===c&&!x.deleted&&x.date<d).sort((a,b)=>b.date.localeCompare(a.date))[0];return p?dyLines(p.hw).filter(x=>!dyIsRec(x)).map(x=>dyClean(x).replace(/[。.]$/,"")):[]}
-function dyFromDoc(c,d,doc){const checks=doc?dyChecksOf(doc):dyPrevHw(c,d).map(n=>({id:newKey(),name:n,nohw:[],itemId:null}));
+function dyFromDoc(c,d,doc){const checks=doc?dyChecksOf(doc):[];
   return{key:c+"|"+d,cls:c,date:d,prog:doc?.prog||"",hw:doc?.hw||"",next:doc?.next||"",absent:[...(doc?.absent||[])],nobag:[...(doc?.nobag||[])],checks,notes:{...(doc?.notes||{})},dirty:false,savedAt:doc?.updatedAt||0,exists:!!doc,by:doc?.by||null}}
 function dyLoad(){const c=S.cls,d=S.dyDate||todayStr(),key=c+"|"+d,doc=diaryOf(c,d);let dr=S.dyDrafts[key];
   if(!dr||(!dr.dirty&&dr.savedAt!==(doc?.updatedAt||0)))dr=S.dyDrafts[key]=dyFromDoc(c,d,doc);S.dy=dr;return dr}
@@ -1962,9 +1962,9 @@ function vDiary(){
     </section>
     <section class="card stack">
       <div class="row between"><h3>今天檢查的作業</h3><span class="sub">${dy.checks.length} 項</span></div>
-      <div class="sub">名稱自己取，會用這個名稱列進「登記成績」和「未完成總表」。<b>Speaklens 錄音不用加在這裡</b>，它在「登記成績」的 Speaklens 項目記分數，未完成的會自動列進聯絡簿。${!dy.exists&&dy.checks.length&&prevHw.length?"已先帶入上一次聯絡簿的回家作業，可以修改或刪除。":""}</div>
+      <div class="sub">名稱自己取，會用這個名稱列進「登記成績」和「未完成總表」。<b>Speaklens 錄音不用加在這裡</b>，它在「登記成績」的 Speaklens 項目記分數，未完成的會自動列進聯絡簿。</div>
       <div class="dychecks">${dy.checks.map((c,i)=>`<div class="dycheck"><span class="dyci">${i+1}</span><input type="text" data-dycname="${c.id}" data-k="dyc-${c.id}" data-keepv="1" value="${esc(c.name)}" placeholder="作業名稱，例：U2L2 單字 4 次" ${dis}>${ro?"":`<button type="button" class="tdx" data-dycdel="${c.id}" aria-label="刪除這項作業">×</button>`}</div>`).join("")||`<div class="sub">今天沒有要檢查的作業</div>`}</div>
-      ${ro?"":`<div class="row"><button class="btn sm" data-dycadd="1">＋ 新增作業</button>${prevHw.length?`<button class="btn sm sky" data-dycprev="1">帶入上次的回家作業</button>`:""}</div>`}
+      ${ro?"":`<div class="row"><button class="btn sm" data-dycadd="1">＋ 新增作業</button>${dy.checks.length>1?`<button class="btn sm" data-dycclr="1">全部清除</button>`:""}${prevHw.length?`<button class="btn sm sky" data-dycprev="1">帶入上次的回家作業</button>`:""}</div>`}
     </section>
     <section class="card stack">
       <div class="row between"><h3>學生狀況與個別備註</h3><span class="sub">${stus.length} 位</span></div>
@@ -2071,6 +2071,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
   if(b.dataset.dycadd){const nid=newKey();dy.checks.push({id:nid,name:"",nohw:[],itemId:null});dy.dirty=true;render();document.querySelector(`[data-dycname="${nid}"]`)?.focus();return}
   if(b.dataset.dycdel){const c=dy.checks.find(x=>x.id===b.dataset.dycdel);if(!c)return;if((c.nohw.length||c.itemId)&&!await ask(`刪除「${dyCheckName(c)}」？${c.itemId?"儲存後登記成績裡的這項作業也會一起刪除。":""}`))return;
     dy.checks=dy.checks.filter(x=>x!==c);dy.dirty=true;return render()}
+  if(b.dataset.dycclr){if(dy.checks.some(c=>c.itemId)&&!await ask("清除今天檢查的全部作業？已建立的作業項目在儲存後也會一起刪除。","全部清除"))return;dy.checks=[];dy.dirty=true;return render()}
   if(b.dataset.dycprev){const have=new Set(dy.checks.map(c=>c.name.trim()));const add=dyPrevHw(dy.cls,dy.date).filter(n=>!have.has(n));if(!add.length){toast("上次的回家作業都已經在清單裡了");return}
     add.forEach(n=>dy.checks.push({id:newKey(),name:n,nohw:[],itemId:null}));dy.dirty=true;toast(`已帶入 ${add.length} 項`);return render()}
   if(b.dataset.dyrecmk){const title=b.dataset.dyrecmk,last=itemsOf(dy.cls).find(i=>i.type==="speak")||itemsOf(dy.cls).find(isRecS),nid=Store.newId("items");
