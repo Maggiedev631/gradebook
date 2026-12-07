@@ -453,7 +453,8 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 .dyh.on{border-color:var(--yellow);background:var(--yellow-s)}
 .dyh span{color:var(--muted);font-size:13px;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dyh em{font-style:normal;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px}
-.dyh em.abs{background:var(--amber-s);color:var(--amber)}.dyh em.okk{background:var(--mint-s);color:var(--mint)}.dyh em.miss{background:var(--red-s);color:var(--red)}
+.dyh em.abs{background:var(--amber-s);color:var(--amber)}.dyh em.bagk{background:#e8e0ff;color:var(--grape)}.dyrow .seg button.bag[aria-pressed=true]{background:var(--grape);color:#fff;border-color:var(--grape)}
+.dyh em.okk{background:var(--mint-s);color:var(--mint)}.dyh em.miss{background:var(--red-s);color:var(--red)}
 .dychecks{display:grid;gap:6px}
 .dycheck{display:flex;align-items:center;gap:8px}
 .dycheck input{flex:1;min-width:0}
@@ -1886,7 +1887,7 @@ try{S.dyShowNo=localStorage.getItem("gb.dyno")!=="0";S.dyShowRec=localStorage.ge
 /* 錄音評分未完成（未錄音／未達標） */
 function dyRecList(cls){const stus=studentsOf(cls),d=S.dy&&S.dy.cls===cls?S.dy.date:todayStr();return itemsOf(cls).filter(i=>isRecS(i)&&(i.date||"")<d).slice().reverse().map(i=>({i,rows:stus.filter(s=>status(i,s.id).out).map(s=>({s,l:status(i,s.id).l}))})).filter(x=>x.rows.length)}
 const dyRecOf=(cls,sid)=>dyRecList(cls).map(x=>({i:x.i,r:x.rows.find(r=>r.s.id===sid)})).filter(x=>x.r);
-const dyFlag=(dy,s)=>dy.absent.includes(s.id)||dyMissOf(dy,s.id).length||(dy.notes[s.id]||"").trim()||(S.dyShowRec&&dyRecOf(dy.cls,s.id).length);
+const dyFlag=(dy,s)=>dy.absent.includes(s.id)||(dy.nobag||[]).includes(s.id)||dyMissOf(dy,s.id).length||(dy.notes[s.id]||"").trim()||(S.dyShowRec&&dyRecOf(dy.cls,s.id).length);
 const DY_PROG=["課本 Student Book p.","習作 Workbook p.","單字 Vocabulary：","句型 Sentence Patterns：","文法 Grammar：","自然發音 Phonics：","閱讀 Reading：","歌曲 Song：","小考 Quiz："];
 const DY_HW=["Speaklens 錄音：","習作 Workbook p.","背單字 Memorize vocabulary：","錄音 Recording：","抄寫 Copy：","朗讀 Read aloud：","複習 Review：","準備小考 Prepare for quiz：","家長簽名 Parent's signature"];
 const DY_NEXT=["單字考 Vocabulary Quiz：","單元考 Unit Test：","句型考 Sentence Quiz：","聽寫 Dictation：","口說考 Speaking Test：","期中考 Midterm Exam","期末考 Final Exam"];
@@ -1905,7 +1906,7 @@ const dyNorm=t=>String(t||"").toLowerCase().replace(/[\s\-_–—]/g,"");
 function dyRecPending(dy){const have=new Set(itemsOf(dy.cls).filter(isRecS).map(i=>dyNorm(i.title)));return [...new Set(dyLines(dy.hw).filter(dyIsRec).map(dyRecTitle))].filter(t=>!have.has(dyNorm(t)))}
 function dyPrevHw(c,d){const p=(S.diary||[]).filter(x=>x.cls===c&&!x.deleted&&x.date<d).sort((a,b)=>b.date.localeCompare(a.date))[0];return p?dyLines(p.hw).filter(x=>!dyIsRec(x)).map(x=>dyClean(x).replace(/[。.]$/,"")):[]}
 function dyFromDoc(c,d,doc){const checks=doc?dyChecksOf(doc):dyPrevHw(c,d).map(n=>({id:newKey(),name:n,nohw:[],itemId:null}));
-  return{key:c+"|"+d,cls:c,date:d,prog:doc?.prog||"",hw:doc?.hw||"",next:doc?.next||"",absent:[...(doc?.absent||[])],checks,notes:{...(doc?.notes||{})},dirty:false,savedAt:doc?.updatedAt||0,exists:!!doc,by:doc?.by||null}}
+  return{key:c+"|"+d,cls:c,date:d,prog:doc?.prog||"",hw:doc?.hw||"",next:doc?.next||"",absent:[...(doc?.absent||[])],nobag:[...(doc?.nobag||[])],checks,notes:{...(doc?.notes||{})},dirty:false,savedAt:doc?.updatedAt||0,exists:!!doc,by:doc?.by||null}}
 function dyLoad(){const c=S.cls,d=S.dyDate||todayStr(),key=c+"|"+d,doc=diaryOf(c,d);let dr=S.dyDrafts[key];
   if(!dr||(!dr.dirty&&dr.savedAt!==(doc?.updatedAt||0)))dr=S.dyDrafts[key]=dyFromDoc(c,d,doc);S.dy=dr;return dr}
 const dyMissOf=(dy,sid)=>dy.checks.filter(c=>c.nohw.includes(sid));
@@ -1914,6 +1915,7 @@ function dyText(dy,sid){
   if(dyLines(dy.next).length)out.push("","🔺下次測驗 Next Test：",dyNum(dy.next));
   if(sid){const s=S.students.find(x=>x.id===sid);const nm=s?s.name:"",ex=[],miss=dyMissOf(dy,sid).map(dyCheckName);
     if(dy.absent.includes(sid))ex.push(`${nm} 今天請假，老師會再安排補課。`,`${nm} was absent today. A make-up lesson will be arranged.`);
+    if((dy.nobag||[]).includes(sid))ex.push(`${nm} 今天沒有帶美語袋，上課用影印講義，請回家把今天的進度補寫在課本上。`,`${nm} forgot the English bag today. Please help ${nm} copy today's lesson into the textbook.`);
     if(miss.length)ex.push(`${nm} 未交作業：${miss.join("、")}，麻煩協助叮嚀補交。`,`${nm} has not handed in: ${miss.join(", ")}. Please help make sure it gets done.`);
     const rc=S.dyShowRec?dyRecOf(dy.cls,sid):[];
     if(rc.length)ex.push(`${nm} 錄音未完成：${rc.map(x=>`${x.i.title}（${x.r.l}）`).join("、")}，麻煩協助叮嚀完成。`,`${nm} still needs to finish recording: ${rc.map(x=>x.i.title).join(", ")}.`);
@@ -1921,12 +1923,14 @@ function dyText(dy,sid){
     if(ex.length)out.push("","🔺個別提醒 Note：",...ex);
   }else if(S.dyShowNo){const stus=studentsOf(dy.cls),rows=dy.checks.map(c=>({c,n:stus.filter(s=>c.nohw.includes(s.id)).map(s=>s.name)})).filter(r=>r.n.length);
     if(rows.length)out.push("","🔺未交作業 Missing Homework：",...rows.map((r,i)=>`${rows.length>1?(i+1)+". ":""}${dyCheckName(r.c)}：${r.n.join("、")}`))}
+  if(!sid&&S.dyShowNo&&(dy.nobag||[]).length){const nms=studentsOf(dy.cls).filter(s=>dy.nobag.includes(s.id)).map(s=>s.name);if(nms.length)out.push("","🔺未帶美語袋 Forgot English Bag：",nms.join("、"))}
   if(!sid&&S.dyShowRec){const rl=dyRecList(dy.cls);if(rl.length)out.push("","🔺錄音未完成 Recordings to Finish：",...rl.map((x,i)=>`${rl.length>1?(i+1)+". ":""}${x.i.title}：${x.rows.map(r=>`${r.s.name}（${r.l}）`).join("、")}`))}
   out.push("","麻煩家長協助叮嚀，謝謝！","Please kindly remind your child. Thank you!");
   return out.join("\n");
 }
 function dyShort(dy,sid){const ex=[],miss=dyMissOf(dy,sid).map(dyCheckName),rc=S.dyShowRec?dyRecOf(dy.cls,sid):[];
   if(dy.absent.includes(sid))ex.push("今天請假，老師會再安排補課。");
+  if((dy.nobag||[]).includes(sid))ex.push("今天沒有帶美語袋，上課先用影印講義，請回家把今天的上課進度補寫在課本上，下次帶來給老師檢查。");
   if(miss.length)ex.push(`未交作業：${miss.join("、")}，麻煩協助叮嚀補交。`);
   if(rc.length)ex.push(`錄音未完成：${rc.map(x=>`${x.i.title}（${x.r.l}）`).join("、")}，麻煩協助叮嚀完成。`);
   if((dy.notes[sid]||"").trim())ex.push(dy.notes[sid].trim());
@@ -1964,9 +1968,9 @@ function vDiary(){
     </section>
     <section class="card stack">
       <div class="row between"><h3>學生狀況與個別備註</h3><span class="sub">${stus.length} 位</span></div>
-      <div class="sub">點「請假」會自動建立補課；點作業名稱代表<b style="color:var(--red)">這項未交</b>，會自動列進未完成總表。</div>
+      <div class="sub">點「請假」會自動建立補課；點作業名稱代表<b style="color:var(--red)">這項未交</b>；點「🎒 沒帶美語袋」會把作業都標未交，並建立「補寫進度」檢查項目。</div>
       ${stus.length?`<div class="dylist">${stus.map(s=>{const a=dy.absent.includes(s.id);return `<div class="dyrow"><b class="dynm">${esc(s.name)}</b>
-        <div class="seg"><button class="abs" data-dyabs="${s.id}" aria-pressed="${a}" ${dis}>請假</button>${dy.checks.map(c=>`<button class="miss" data-dynohw="${s.id}" data-c="${c.id}" aria-pressed="${c.nohw.includes(s.id)}" ${dis}>${c.nohw.includes(s.id)?"✗ ":""}<span data-dyclabel="${c.id}">${esc(dyCheckName(c))}</span></button>`).join("")}</div>
+        <div class="seg"><button class="abs" data-dyabs="${s.id}" aria-pressed="${a}" ${dis}>請假</button><button class="bag" data-dybag="${s.id}" aria-pressed="${dy.nobag.includes(s.id)}" ${dis} title="沒帶美語袋：上課用影印，之後要檢查進度，作業也算未交">🎒 沒帶美語袋</button>${dy.checks.map(c=>`<button class="miss" data-dynohw="${s.id}" data-c="${c.id}" aria-pressed="${c.nohw.includes(s.id)}" ${dis}>${c.nohw.includes(s.id)?"✗ ":""}<span data-dyclabel="${c.id}">${esc(dyCheckName(c))}</span></button>`).join("")}</div>
         <input type="text" class="dynote" data-dynote="${s.id}" data-k="dyn-${s.id}" data-keepv="1" value="${esc(dy.notes[s.id]||"")}" placeholder="個別備註（可空白）" ${dis}></div>`}).join("")}</div>`:`<div class="empty">這個班級還沒有學生</div>`}
       ${ro?"":`<div class="row" style="justify-content:flex-end"><button class="btn primary" id="dySave">儲存聯絡簿</button></div>`}
     </section></div>
@@ -1985,11 +1989,12 @@ function vDiary(){
     <section class="card stack"><h3>最近的聯絡簿</h3>
       ${hist.length?`<div class="dyhist">${hist.map(x=>{const ab=(x.absent||[]),abLeft=ab.filter(sid=>{const m=(S.allM||[]).find(z=>z.id===(x.mkIds||{})[sid]);return m&&!m.deleted&&!m.done}).length;
         const miss=[];dyChecksOf(x).forEach(c=>{const it=c.itemId&&S.items.find(i=>i.id===c.itemId);c.nohw.forEach(sid=>{if(!it||status(it,sid).out)miss.push(sid)})});const nmAll=new Set(dyChecksOf(x).flatMap(c=>c.nohw)).size,nmLeft=new Set(miss).size;
-        return `<button class="dyh ${x.date===dy.date?"on":""}" data-dyday="${x.date}"><b>${esc(fmtD(x.date))}</b><span>${esc(dyClean(dyLines(x.prog)[0]||"（未填進度）"))}</span>${ab.length?(abLeft?`<em class="abs" title="請假 ${ab.length} 位，還有 ${abLeft} 位沒補課">待補課 ${abLeft}${abLeft<ab.length?`/${ab.length}`:""}</em>`:`<em class="okk">✓ 請假 ${ab.length} 已補課</em>`):""}${nmAll?(nmLeft?`<em class="miss" title="未交 ${nmAll} 位，還有 ${nmLeft} 位沒補交">未交 ${nmLeft}${nmLeft<nmAll?`/${nmAll}`:""}</em>`:`<em class="okk">✓ 作業已交齊</em>`):""}</button>`}).join("")}</div>`:`<div class="sub">這班還沒有聯絡簿紀錄</div>`}
+        const nb=(x.nobag||[]),bi=x.bagItemId&&S.items.find(i=>i.id===x.bagItemId),nbLeft=bi?nb.filter(sid=>status(bi,sid).out).length:nb.length;
+        return `<button class="dyh ${x.date===dy.date?"on":""}" data-dyday="${x.date}"><b>${esc(fmtD(x.date))}</b><span>${esc(dyClean(dyLines(x.prog)[0]||"（未填進度）"))}</span>${nb.length?(nbLeft?`<em class="bagk">🎒 待檢查 ${nbLeft}</em>`:`<em class="okk">✓ 🎒 已檢查</em>`):""}${ab.length?(abLeft?`<em class="abs" title="請假 ${ab.length} 位，還有 ${abLeft} 位沒補課">待補課 ${abLeft}${abLeft<ab.length?`/${ab.length}`:""}</em>`:`<em class="okk">✓ 請假 ${ab.length} 已補課</em>`):""}${nmAll?(nmLeft?`<em class="miss" title="未交 ${nmAll} 位，還有 ${nmLeft} 位沒補交">未交 ${nmLeft}${nmLeft<nmAll?`/${nmAll}`:""}</em>`:`<em class="okk">✓ 作業已交齊</em>`):""}</button>`}).join("")}</div>`:`<div class="sub">這班還沒有聯絡簿紀錄</div>`}
     </section></div></div>`;
 }
 function dyIndHtml(dy,flagged){if(!flagged.length)return `<div class="sub">目前沒有</div>`;
-  return flagged.map(s=>`<div class="bookrow"><div><b>${esc(s.name)}</b> ${dy.absent.includes(s.id)?`<span class="pill p-abs">請假</span>`:""} ${dyMissOf(dy,s.id).map(c=>`<span class="pill p-miss">未交 ${esc(dyCheckName(c))}</span>`).join(" ")} ${S.dyShowRec?dyRecOf(dy.cls,s.id).map(x=>`<span class="pill" style="background:var(--yellow-s);color:var(--amber)">錄音 ${esc(x.i.title)}</span>`).join(" "):""}${(dy.notes[s.id]||"").trim()?`<div class="sub">${esc(dy.notes[s.id])}</div>`:""}</div><button class="btn sm sky" data-dycopy="${s.id}">複製</button></div>`).join("")}
+  return flagged.map(s=>`<div class="bookrow"><div><b>${esc(s.name)}</b> ${dy.absent.includes(s.id)?`<span class="pill p-abs">請假</span>`:""} ${(dy.nobag||[]).includes(s.id)?`<span class="pill" style="background:#e8e0ff;color:var(--grape)">🎒 沒帶美語袋</span>`:""} ${dyMissOf(dy,s.id).map(c=>`<span class="pill p-miss">未交 ${esc(dyCheckName(c))}</span>`).join(" ")} ${S.dyShowRec?dyRecOf(dy.cls,s.id).map(x=>`<span class="pill" style="background:var(--yellow-s);color:var(--amber)">錄音 ${esc(x.i.title)}</span>`).join(" "):""}${(dy.notes[s.id]||"").trim()?`<div class="sub">${esc(dy.notes[s.id])}</div>`:""}</div><button class="btn sm sky" data-dycopy="${s.id}">複製</button></div>`).join("")}
 function dyLive(){const dy=S.dy;if(!dy)return;const p=$("#dyPre");if(p)p.textContent=dyText(dy);const st=$("#dyStat");if(st)st.innerHTML=dyStat(dy);
   const ind=$("#dyInd");if(ind){const fl=studentsOf(dy.cls).filter(s=>dyFlag(dy,s));ind.innerHTML=dyIndHtml(dy,fl)}}
 function dyMkContent(dy){return [...dyLines(dy.prog).map(dyClean),...dyLines(dy.hw).map(x=>"回家作業："+dyClean(x))].join("\n")}
@@ -1998,7 +2003,7 @@ async function dySave(){
   const absent=dy.absent.filter(x=>ids.has(x)),notes={};Object.entries(dy.notes).forEach(([k,v])=>{if(ids.has(k)&&String(v).trim())notes[k]=String(v).trim()});
   const checks=dy.checks.filter(c=>String(c.name||"").trim()||c.nohw.length).map(c=>({id:c.id,name:String(c.name||"").trim()||"作業 "+md(dy.date),nohw:c.nohw.filter(x=>ids.has(x)),itemId:c.itemId||null}));
   const oldChecks=dyChecksOf(old),oldAbsent=old?.absent||[];
-  const now=Date.now(),base={cls:dy.cls,date:dy.date,prog:dy.prog.trim(),hw:dy.hw.trim(),next:dy.next.trim(),absent,notes,nohw:[],hwItemId:null,updatedAt:now,by:ME||null,createdAt:old?.createdAt||now,createdBy:old?.createdBy||ME||null};
+  const nobag=(dy.nobag||[]).filter(x=>ids.has(x));const now=Date.now(),base={nobag,cls:dy.cls,date:dy.date,prog:dy.prog.trim(),hw:dy.hw.trim(),next:dy.next.trim(),absent,notes,nohw:[],hwItemId:null,updatedAt:now,by:ME||null,createdAt:old?.createdAt||now,createdBy:old?.createdBy||ME||null};
   inflight++;setSync();
   try{
     await Store.set("diary",id,{...base,mkIds:old?.mkIds||{},checks:oldChecks});
@@ -2018,7 +2023,13 @@ async function dySave(){
         stus.forEach(s=>{const nw=want(c,absent,s.id),was=oc?want(oc,oldAbsent,s.id):null,r=(item.results||{})[s.id];if(!r||nw!==was)flat[`results.${s.id}.st`]=nw});
         await Store.update("items",item.id,flat)}}
     for(const oc of oldChecks)if(oc.itemId&&!checks.some(c=>c.itemId===oc.itemId)){const it=(S.allI||[]).find(i=>i.id===oc.itemId&&!i.deleted);if(it&&it.fromDiary)await Store.update("items",it.id,{deleted:true,deletedAt:now,deletedBy:ME||null})}
-    await Store.update("diary",id,{mkIds,checks});
+    /* 沒帶美語袋 → 「補寫進度」檢查項目 */
+    let bagItemId=old?.bagItemId||null;const bit=bagItemId&&(S.allI||[]).find(i=>i.id===bagItemId&&!i.deleted),btitle=`沒帶美語袋・補寫進度 ${md(dy.date)}`;
+    if(nobag.length&&!bit){const nid=Store.newId("items"),results={};stus.forEach(s=>results[s.id]=nobag.includes(s.id)?{st:""}:{exempt:true});
+      await Store.set("items",nid,{cls:dy.cls,type:"hw",title:btitle,date:dy.date,results,fromDiary:id,bag:true,note:dy.prog.trim(),createdAt:now,createdBy:ME||null});bagItemId=nid}
+    else if(bit&&nobag.length){const prev=new Set(old?.nobag||[]),flat={updatedAt:now,note:dy.prog.trim()};stus.forEach(s=>{const on=nobag.includes(s.id),was=prev.has(s.id);if(on&&!was){flat[`results.${s.id}.st`]="";flat[`results.${s.id}.exempt`]=null}else if(!on&&was)flat[`results.${s.id}.exempt`]=true;else if(!(bit.results||{})[s.id])flat[`results.${s.id}.exempt`]=on?null:true});await Store.update("items",bit.id,flat)}
+    else if(bit&&!nobag.length){await Store.update("items",bit.id,{deleted:true,deletedAt:now,deletedBy:ME||null});bagItemId=null}
+    await Store.update("diary",id,{mkIds,checks,bagItemId:bagItemId||null});
     dy.dirty=false;delete S.dyDrafts[dy.key];
     toast("已儲存聯絡簿"+(nMk?`，新增 ${nMk} 筆補課`:"")+(nIt?`，新增 ${nIt} 項作業`:""));
   }catch(e){
@@ -2054,6 +2065,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
   if(b.dataset.dyday){S.dyDate=b.dataset.dyday;window.scrollTo({top:0,behavior:"smooth"});return render()}
   if(S.readOnly||!S.dy)return b.dataset.dycopy&&S.dy?copy(b.dataset.dycopy==="all"?dyText(S.dy):dyShort(S.dy,b.dataset.dycopy)):undefined;
   const dy=S.dy;
+  if(b.dataset.dybag){const sid=b.dataset.dybag,on=!dy.nobag.includes(sid);dy.nobag=on?[...dy.nobag,sid]:dy.nobag.filter(x=>x!==sid);if(on)dy.checks.forEach(c=>{if(!c.nohw.includes(sid))c.nohw=[...c.nohw,sid]});dy.dirty=true;return render()}
   if(b.dataset.dyabs){const sid=b.dataset.dyabs;dy.absent=dy.absent.includes(sid)?dy.absent.filter(x=>x!==sid):[...dy.absent,sid];dy.dirty=true;return render()}
   if(b.dataset.dynohw){const sid=b.dataset.dynohw,c=dy.checks.find(x=>x.id===b.dataset.c);if(!c)return;c.nohw=c.nohw.includes(sid)?c.nohw.filter(x=>x!==sid):[...c.nohw,sid];dy.dirty=true;return render()}
   if(b.dataset.dycadd){const nid=newKey();dy.checks.push({id:nid,name:"",nohw:[],itemId:null});dy.dirty=true;render();document.querySelector(`[data-dycname="${nid}"]`)?.focus();return}
