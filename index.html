@@ -1914,7 +1914,7 @@ function dyText(dy,sid){
   const out=["親愛的家長您好：","Dear Parents,","","🔺今日上課進度 Today's Lesson：",dyNum(dy.prog),"","🔺回家作業 Homework：",dyNum(dy.hw)];
   if(dyLines(dy.next).length)out.push("","🔺下次測驗 Next Test：",dyNum(dy.next));
   if(sid){const s=S.students.find(x=>x.id===sid);const nm=s?s.name:"",ex=[],miss=dyMissOf(dy,sid).map(dyCheckName);
-    if(dy.absent.includes(sid))ex.push(`${nm} 今天請假，老師會再安排補課。`,`${nm} was absent today. A make-up lesson will be arranged.`);
+    if(dy.absent.includes(sid))ex.push(`${nm} 今天請假，請於老師空檔時間找老師補課唷～`,`${nm} was absent today. Please come find the teacher during free time for a make-up lesson.`);
     if((dy.nobag||[]).includes(sid))ex.push(`${nm} 今天沒有帶美語袋，上課用影印講義，請回家把今天的進度補寫在課本上。`,`${nm} forgot the English bag today. Please help ${nm} copy today's lesson into the textbook.`);
     if(miss.length)ex.push(`${nm} 未交作業：${miss.join("、")}，麻煩協助叮嚀補交。`,`${nm} has not handed in: ${miss.join(", ")}. Please help make sure it gets done.`);
     const rc=S.dyShowRec?dyRecOf(dy.cls,sid):[];
@@ -1929,7 +1929,7 @@ function dyText(dy,sid){
   return out.join("\n");
 }
 function dyShort(dy,sid){const ex=[],miss=dyMissOf(dy,sid).map(dyCheckName),rc=S.dyShowRec?dyRecOf(dy.cls,sid):[];
-  if(dy.absent.includes(sid))ex.push("今天請假，老師會再安排補課。");
+  if(dy.absent.includes(sid))ex.push("今天請假，請於老師空檔時間找老師補課唷～");
   if((dy.nobag||[]).includes(sid))ex.push("今天沒有帶美語袋，上課先用影印講義，請回家把今天的上課進度補寫在課本上，下次帶來給老師檢查。");
   if(miss.length)ex.push(`未交作業：${miss.join("、")}，麻煩協助叮嚀補交。`);
   if(rc.length)ex.push(`錄音未完成：${rc.map(x=>`${x.i.title}（${x.r.l}）`).join("、")}，麻煩協助叮嚀完成。`);
