@@ -96,7 +96,7 @@ button.stat{cursor:pointer}button.stat[aria-pressed=true]{box-shadow:inset 0 0 0
 .sched th{font-size:12.5px;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:2px solid var(--line);position:sticky;top:0;background:#fff;z-index:1}
 .sched td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .sched tr.wkstart td{border-top:2px solid var(--line)}
-.sched .num{font-family:var(--f-num);font-weight:600;color:var(--muted);text-align:center;width:44px}
+.sched .num{font-family:var(--f-num);font-weight:600;color:var(--muted);text-align:center;width:64px}
 .sched .dt{white-space:nowrap;font-size:13px;color:var(--muted);width:92px}
 .sched tr.past .dt{color:var(--ink)}
 .sched tr.today td{background:var(--yellow-s)}
@@ -114,7 +114,7 @@ button.stat{cursor:pointer}button.stat[aria-pressed=true]{box-shadow:inset 0 0 0
 .nil{color:#c9bfd6;padding-left:10px}
 .gaps{display:grid;gap:6px}.gaps li{font-size:14px}
 .gaps ul{margin:4px 0 0;padding-left:20px}
-@media(max-width:700px){.sched .dt{width:auto}.sched th:nth-child(1),.sched td:nth-child(1){display:none}}
+@media(max-width:700px){.sched .dt{width:auto}}
 /* 配書表 */
 .mx{border-collapse:collapse;font-size:13px;width:100%}
 .mx th,.mx td{border:1px solid var(--line);padding:5px 6px;text-align:center}
@@ -250,9 +250,10 @@ const clsColor=c=>{const i=classNames().indexOf(c);return PAL[(i<0?hash(c):i)%PA
 function guess(name){const m=String(name).match(/^\s*(H|K|HK|Kids?)\s*-?\s*(\d{1,2})/i);if(!m)return null;const k=/^k/i.test(m[1])||/^hk/i.test(m[1]);const s=k?"kids":"howdy",b=Number(m[2]);return b>=1&&b<=SERIES[s].max?{series:s,book:b}:null}
 
 /* 計算一個班的進度 */
+const DPM=c=>Number(c.dpm)||(c.series==="howdy"?2:1);
 function planDates(c){if(!c.start||!(c.days||[]).length)return[];const hol=new Set([...(settings().holidays||[]),...(c.skip||[])]);const out=[];const d=pd(c.start);
-  for(let n=0;n<800&&out.length<MEET;n++){const s=ds(d);if(c.days.includes(d.getDay())&&!hol.has(s))out.push(s);d.setDate(d.getDate()+1)}return out}
-/* Howdy 單元分 D1–D4：一個 Unit 兩堂，單數堂 = D1・D2，雙數堂 = D3・D4 */
+  for(let n=0;n<800&&out.length<MEET*DPM(c);n++){const s=ds(d);if(c.days.includes(d.getDay())&&!hol.has(s))out.push(s);d.setDate(d.getDate()+1)}return out}
+/* Howdy 一課分 D1–D4 四天：表上一個 Unit 佔兩個 Meeting，單數 Meeting = D1・D2，雙數 = D3・D4 */
 function subsOf(c,i){const t=SERIES[c.series].main[i-1];
   if(c.series==="howdy"&&/^Unit \d+$/.test(t)){const a=i%2?1:3;return [{key:`m${i}h${a}`,t:`${t} D${a}`},{key:`m${i}h${a+1}`,t:`${t} D${a+1}`}]}
   return [{key:`m${i}h`,t}]}
@@ -260,7 +261,8 @@ const fmtN=n=>Number.isInteger(n)?String(n):n.toFixed(1);
 function calc(c){
   if(!c.series)return null;
   const main=SERIES[c.series].main,ph=phonicsOf(c.series,c.book),tk=c.ticks||{},dates=planDates(c),t=today();
-  const expected=dates.length?dates.filter(x=>x<=t).length:null;
+  const dpm=DPM(c),expected=dates.length?dates.filter(x=>x<=t).length/dpm:null;
+  const mDates=i=>dates.slice((i-1)*dpm,i*dpm);
   const on=(i,k)=>!!tk[`m${i}${k}`];
   const subOn=(i,key)=>!!tk[key]||!!tk[`m${i}h`];
   const steps=[];for(let i=1;i<=MEET;i++){const sb=subsOf(c,i);sb.forEach((x,j)=>steps.push({i,k:"h",key:x.key,t:x.t,pos:i-1+(j+1)/sb.length,on:subOn(i,x.key)}))}
@@ -273,10 +275,12 @@ function calc(c){
   gaps.sort((a,b)=>a.i-b.i);late.sort((a,b)=>a.i-b.i);
   const diff=expected==null?null:Math.round((hPos-expected)*10)/10;
   const phLate=late.filter(x=>x.k==="p").length,phGap=gaps.filter(x=>x.k==="p").length;
-  let st;if(diff==null)st={c:"none",l:"未設定上課日"};else if(diff>0)st={c:"ahead",l:`超前 ${fmtN(diff)} 堂`};else if(diff===0)st={c:"ok",l:"進度正常"};else st={c:diff<=-2?"bad":"warn",l:`落後 ${fmtN(-diff)} 堂`};
+  const unit=v=>dpm>1?`${fmtN(v*dpm)} 天`:`${fmtN(v)} 堂`;
+  let st;if(diff==null)st={c:"none",l:"未設定上課日"};else if(diff>0)st={c:"ahead",l:`超前 ${unit(diff)}`};else if(diff===0)st={c:"ok",l:"進度正常"};else st={c:diff<=-2?"bad":"warn",l:`落後 ${unit(-diff)}`};
+  const expStep=expected==null?null:[...steps].reverse().find(x=>x.pos<=expected+1e-9)||null,expRow=expected==null?0:Math.ceil(expected-1e-9);
   const finished=hPos>=MEET;
   const meetState=i=>{const sb=steps.filter(x=>x.i===i),n=sb.filter(x=>x.on).length;return{all:n===sb.length,some:n>0,gap:sb.some(x=>gaps.includes(x)),late:sb.some(x=>late.includes(x))}};
-  return{main,ph,dates,expected,hPos,hMax,pMax,gaps,late,diff,st,phLate,phGap,finished,on,steps,last,meetState,subOn};
+  return{main,ph,dates,mDates,dpm,expStep,expRow,expected,hPos,hMax,pMax,gaps,late,diff,st,phLate,phGap,finished,on,steps,last,meetState,subOn};
 }
 const SLOT=i=>`第 ${i} 堂`;
 
@@ -287,7 +291,7 @@ function render(){
   $("#view").innerHTML=({ov:vOverview,cls:vClass,books:vBooks,set:vSettings}[S.tab]||vOverview)();
 }
 function barHtml(c,r){
-  let h="",p="";for(let i=1;i<=MEET;i++){const now=r.expected===i?" now":"";
+  let h="",p="";for(let i=1;i<=MEET;i++){const now=r.expRow===i?" now":"";
     const ms=r.meetState(i),hc=ms.all?"d":ms.gap?"g":ms.late?"l":ms.some?"x":"";
     h+=`<i class="${hc}${now}" title="${SLOT(i)}：${esc(r.main[i-1])}"></i>`;
     if(r.ph){const x=r.ph[i-1];const pc=!x?"":r.on(i,"p")?"d":r.gaps.some(g=>g.i===i&&g.k==="p")?"g":r.late.some(g=>g.i===i&&g.k==="p")?"l":"";
@@ -305,7 +309,7 @@ function vOverview(){
   <div class="card"><div class="row between" style="margin-bottom:12px"><h2>各班進度</h2>${legend}</div><div class="ov">
   ${rows.filter(keep).map(({n,c,r})=>{
     if(!r||r.diff==null)return `<button class="ovc" data-go="${esc(n)}"><div class="ovtop"><span class="clsname" style="${cv(clsColor(n))}">${esc(n)}</span><span class="book">${esc(bookLabel(c))}</span><span class="badges"><span class="pill p-none">${r?"還沒設定開課日／上課日":"還沒設定教材"}</span></span></div><div class="sub">點進去設定後，就會自動算出照進度應該上到哪裡。</div></button>`;
-    const exp=r.expected?`${SLOT(r.expected)} · ${esc(r.main[r.expected-1])}`:"還沒開始";
+    const exp=r.expStep?`${SLOT(r.expStep.i)} · ${esc(r.expStep.t)}`:"還沒開始";
     const act=r.last?`${SLOT(r.last.i)} · ${esc(r.last.t)}`:"還沒勾選";
     const phAct=r.ph?(r.pMax?esc(r.ph[r.pMax-1].t):"還沒勾選"):"—";
     return `<button class="ovc" data-go="${esc(n)}"><div class="ovtop"><span class="clsname" style="${cv(clsColor(n))}">${esc(n)}</span><span class="book">${esc(bookLabel(c))}${r.ph?" ＋ "+phLabel(c):""}</span>
@@ -325,7 +329,8 @@ function vClass(){
     <div class="cfg">
       <div><label class="label">教材系列</label><select class="inp" id="cSeries" ${ro}><option value="">請選擇</option>${Object.entries(SERIES).map(([k,v])=>`<option value="${k}" ${ser===k?"selected":""}>${v.name}</option>`).join("")}</select></div>
       <div><label class="label">冊別</label><select class="inp" id="cBook" ${ro}>${Array.from({length:SERIES[ser||"howdy"].max},(_,i)=>`<option ${bk===i+1?"selected":""}>${i+1}</option>`).join("")}</select></div>
-      <div><label class="label">本冊第 1 堂日期</label><input class="inp" type="date" id="cStart" value="${esc(c.start||"")}" ${ro}></div>
+      <div><label class="label">每一堂（Meeting）上幾天</label><select class="inp" id="cDpm" ${ro}>${[1,2].map(n=>`<option value="${n}" ${DPM(c)===n?"selected":""}>${n===2?"2 天（一課 D1～D4 共 4 天）":"1 天"}</option>`).join("")}</select></div>
+      <div><label class="label">本冊第 1 天日期</label><input class="inp" type="date" id="cStart" value="${esc(c.start||"")}" ${ro}></div>
       <div><label class="label">每週上課日</label><div class="days">${[1,2,3,4,5,6,0].map(d=>`<button data-day="${d}" aria-pressed="${(c.days||[]).includes(d)}" ${ro}>${WD[d]}</button>`).join("")}</div></div>
     </div>
     ${!c.series&&g?`<div class="notice" style="margin-bottom:0">依班名猜測是 <b>${SERIES[g.series].name} ${g.book}</b>，確認沒錯請按 <button class="btn sm primary" id="saveGuess" ${ro}>套用</button></div>`:""}
@@ -340,22 +345,30 @@ function vClass(){
     ${r.late.length?`<div><span class="pill p-warn">照進度應該上完、但還沒上</span><ul>${r.late.map(x=>`<li>${SLOT(x.i)}・${x.k==="h"?SERIES[c.series].name:"Phonics"}：${esc(x.t)}</li>`).join("")}</ul></div>`:""}
   </div></div>`:"";
   const summary=`<div class="stats">
-    <div class="stat" style="${cv("grape")}"><div class="label">照進度今天應到</div><div class="v">${r.expected==null?"—":r.expected}<small style="font-size:14px"> 堂</small></div></div>
-    <div class="stat" style="${cv("mint")}"><div class="label">主課本上到</div><div class="v">${fmtN(r.hPos)}<small style="font-size:14px"> 堂</small></div></div>
+    <div class="stat" style="${cv("grape")}"><div class="label">照進度今天應到</div><div class="v" style="font-size:20px;padding-top:6px">${r.expStep?esc(r.expStep.t):r.expected==null?"—":"還沒開始"}</div></div>
+    <div class="stat" style="${cv("mint")}"><div class="label">主課本上到</div><div class="v" style="font-size:20px;padding-top:6px">${r.last?esc(r.last.t):"還沒勾選"}</div></div>
     <div class="stat" style="${cv(r.st.c==="ahead"?"sky":r.st.c==="ok"?"mint":r.st.c==="none"?"yellow":"pink")}"><div class="label">狀態</div><div class="v" style="font-size:20px;padding-top:6px">${r.finished?"本冊已上完":r.st.l}</div></div>
     <div class="stat" style="${cv(r.gaps.length?"pink":"mint")}"><div class="label">跳過要補</div><div class="v">${r.gaps.length}</div></div>
     <div class="stat" style="${cv(r.phLate?"orange":"mint")}"><div class="label">Phonics 落後</div><div class="v">${r.ph?r.phLate:"—"}</div></div></div>`;
   const tkBtn=(i,k,item,key0)=>{if(!item)return `<span class="nil">—</span>`;const key=key0||`m${i}${k}`,t=(c.ticks||{})[key]||(key0&&(c.ticks||{})[`m${i}h`]);
     const isGap=r.gaps.some(g=>g.i===i&&g.k===k&&(!key0||g.key===key)),isLate=r.late.some(g=>g.i===i&&g.k===k&&(!key0||g.key===key));
-    return `<button class="tk ${t?"on":""} ${isGap?"gap":""} ${isLate?"late":""} ${item.opt?"opt":""}" data-tick="${key}" data-mi="${i}" ${ro}><span class="box">${t?"✓":""}</span><span class="tx">${esc(item.t)}${item.tm?`<span class="tm">TM: ${esc(item.tm)}</span>`:""}${t?`<small>${mdw(t.at)} 勾選${t.byName?"・"+esc(t.byName):""}</small>`:isGap?`<small style="color:var(--red)">跳過了，記得補</small>`:""}</span></button>`};
-  const mainCell=i=>{const sb=subsOf(c,i);return sb.length===1?tkBtn(i,"h",{t:sb[0].t}):`<div class="dgrp">${sb.map(x=>tkBtn(i,"h",{t:x.t},x.key)).join("")}</div>`};
-  const rows=Array.from({length:MEET},(_,k)=>{const i=k+1,d=r.dates[k]||"";
-    return `<tr class="${i%2===1?"wkstart":""} ${d&&d<=today()?"past":""} ${r.expected===i?"today":""}"><td class="num">${i%2===1?"W"+Math.ceil(i/2):""}</td><td class="num">${i}</td><td class="dt">${d?mdw(d):"—"}</td>
-      <td>${mainCell(i)}</td>${r.ph?`<td>${tkBtn(i,"p",r.ph[k])}</td>`:""}
-      <td style="width:1%"><button class="btn sm" data-upto="${i}" title="把第 1～${i} 堂全部勾起來" ${ro}>勾到這</button></td></tr>`}).join("");
+    return `<button class="tk ${t?"on":""} ${isGap?"gap":""} ${isLate?"late":""} ${item.opt?"opt":""}" data-tick="${key}" data-mi="${i}" ${ro}><span class="box">${t?"✓":""}</span><span class="tx">${esc(item.t)}${item.tm?`<span class="tm">TM: ${esc(item.tm)}</span>`:""}${t?`<small>${mdw(t.at)} 勾選${t.byName?"・"+esc(t.byName):""}</small>`:isGap?`<small style="color:var(--red)">跳過了，記得補</small>`:item.due?`<small>預定 ${mdw(item.due)}</small>`:""}</span></button>`};
+  const mainCell=i=>{const sb=subsOf(c,i),md=r.mDates(i);return sb.length===1?tkBtn(i,"h",{t:sb[0].t}):`<div class="dgrp">${sb.map((x,j)=>tkBtn(i,"h",{t:x.t,due:r.dpm>1?md[j]:""},x.key)).join("")}</div>`};
+  const ED=r.expected==null?-1:Math.round(r.expected*r.dpm),T=today();
+  const up=(n,lab)=>`<td style="width:1%"><button class="btn sm" data-upto="${n}" title="把到這裡為止全部勾起來" ${ro}>${lab||"勾到這"}</button></td>`;
+  const phCell=(i,rs)=>r.ph?`<td${rs>1?` rowspan="${rs}"`:""}>${tkBtn(i,"p",r.ph[i-1])}</td>`:"";
+  let rows="";
+  for(let i=1;i<=MEET;i++){const sb=subsOf(c,i),md=r.mDates(i),d0=(i-1)*r.dpm;
+    if(r.dpm>1&&sb.length===r.dpm){
+      sb.forEach((x,j)=>{const d=md[j]||"",day=d0+j+1;
+        rows+=`<tr class="${j===0?"wkstart":""} ${d&&d<=T?"past":""} ${ED===day?"today":""}"><td class="num">${j===0?i:""}</td><td class="dt">${d?mdw(d):"—"}</td>
+          <td>${tkBtn(i,"h",{t:x.t},x.key)}</td>${j===0?phCell(i,sb.length):""}${up(i-1+(j+1)/sb.length)}</tr>`});
+    }else{const d=md[0]||"",dl=md[md.length-1]||"",isT=ED>d0&&ED<=d0+r.dpm;
+      rows+=`<tr class="wkstart ${d&&d<=T?"past":""} ${isT?"today":""}"><td class="num">${i}</td><td class="dt">${d?mdw(d)+(dl&&dl!==d?`<br>～${mdw(dl)}`:""):"—"}</td>
+        <td>${sb.length===1?tkBtn(i,"h",{t:sb[0].t}):`<div class="dgrp">${sb.map(x=>tkBtn(i,"h",{t:x.t},x.key)).join("")}</div>`}</td>${phCell(i,1)}${up(i)}</tr>`}}
   const hist=(c.history||[]).length?`<div class="card"><h3>本班之前的冊別</h3><ul>${c.history.map(h=>`<li>${esc(SERIES[h.series]?.name||"")} ${h.book}：${mdw(h.start)} 開始 → ${mdw(h.end)} 換冊（主課本上到第 ${h.hMax} 堂${h.gaps?`，當時還有 ${h.gaps} 項沒補`:""}）</li>`).join("")}</ul></div>`:"";
-  return bar+cfg+summary+gapBox+`<div class="card"><div class="row between" style="margin-bottom:8px"><h2>${esc(bookLabel(c))} 進度表</h2><span class="sub">上完就勾一下；Howdy 每個 Unit 分 D1～D4，D4 和下一課 D1 同一堂上完就兩個都勾</span></div>
-    <div style="overflow-x:auto"><table class="sched"><thead><tr><th>週</th><th>堂</th><th>預定日期</th><th>${esc(SERIES[c.series].name)} ${c.book}</th>${r.ph?`<th>${phLabel(c)}</th>`:""}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  return bar+cfg+summary+gapBox+`<div class="card"><div class="row between" style="margin-bottom:8px"><h2>${esc(bookLabel(c))} 進度表</h2><span class="sub">上完就勾一下；Howdy 一課分 D1～D4 四天，每天各自有預定日期；D4 和下一課 D1 同一天上完就兩個都勾</span></div>
+    <div style="overflow-x:auto"><table class="sched"><thead><tr><th>Meeting</th><th>預定日期</th><th>${esc(SERIES[c.series].name)} ${c.book}</th>${r.ph?`<th>${phLabel(c)}</th>`:""}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="sub" style="margin-top:8px">* Extra Review 給老師調整進度用：可以複習前面單元或趕進度，不勾也不算缺漏。</div></div>`+hist;
 }
 function vBooks(){
@@ -392,9 +405,10 @@ document.addEventListener("click",async e=>{
     if(k!==legacy&&tk[legacy]&&/h\d$/.test(k)){const ch={[legacy]:DEL};subsOf(c,i).forEach(x=>{if(x.key!==k)ch[x.key]=tk[legacy]});return save(cid(),{name:S.cls,ticks:ch})}
     const on=!!tk[k];return save(cid(),{name:S.cls,ticks:{[k]:on?DEL:tickVal()}})}
   if(b.dataset.upto){const n=Number(b.dataset.upto),c=cur(),r=calc(c),tk=c.ticks||{},add={};
-    for(let i=1;i<=n;i++){if(!tk[`m${i}h`])subsOf(c,i).forEach(x=>{if(!tk[x.key])add[x.key]=tickVal()});const p=r.ph&&r.ph[i-1];if(p&&!p.opt&&!tk[`m${i}p`])add[`m${i}p`]=tickVal()}
+    r.steps.forEach(x=>{if(x.pos<=n+1e-9&&!x.on)add[x.key]=tickVal()});
+    for(let i=1;i<=Math.ceil(n-1e-9);i++){const p=r.ph&&r.ph[i-1];if(p&&!p.opt&&!tk[`m${i}p`])add[`m${i}p`]=tickVal()}
     if(!Object.keys(add).length)return toast("前面都已經勾好了");
-    if(await ask(`把第 1～${n} 堂還沒勾的 ${Object.keys(add).length} 項全部勾成「已上完」？`,"全部勾起來"))save(cid(),{name:S.cls,ticks:add}).then(()=>toast("已勾選"));return}
+    if(await ask(`把到這裡為止還沒勾的 ${Object.keys(add).length} 項全部勾成「已上完」？`,"全部勾起來"))save(cid(),{name:S.cls,ticks:add}).then(()=>toast("已勾選"));return}
   if(b.id==="nextBook"){const c=cur(),r=calc(c),max=SERIES[c.series].max;
     if(c.book>=max)return toast(`${SERIES[c.series].name} 已經是最後一冊`);
     const d=await ask(`${S.cls} 換成 ${SERIES[c.series].name} ${c.book+1}？目前的勾選會存進「之前的冊別」紀錄，新的一冊從頭開始。`,"換下一冊",`<label class="label">新一冊第 1 堂日期</label><input class="inp" type="date" value="${today()}">`);
@@ -408,6 +422,7 @@ document.addEventListener("change",e=>{if(S.ro)return;const t=e.target;
   if(t.id==="cSeries"){const s=t.value;if(!s)return;const c=cur();save(cid(),{name:S.cls,series:s,book:Math.min(c.book||1,SERIES[s].max)})}
   if(t.id==="cBook"){const c=cur();save(cid(),{name:S.cls,series:c.series||$("#cSeries").value||"howdy",book:Number(t.value)})}
   if(t.id==="cStart")save(cid(),{name:S.cls,start:t.value});
+  if(t.id==="cDpm")save(cid(),{name:S.cls,dpm:Number(t.value)});
 });
 
 /* ================= 啟動 ================= */
