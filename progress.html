@@ -110,6 +110,7 @@ button.stat{cursor:pointer}button.stat[aria-pressed=true]{box-shadow:inset 0 0 0
 .tk .tx{min-width:0}.tk .tx small{display:block;font-size:11.5px;color:var(--muted);line-height:1.3}
 .tk .tm{font-size:11.5px;background:var(--grape-s);color:var(--grape);border-radius:6px;padding:0 6px;margin-left:4px;font-weight:700}
 .tk.opt .tx{color:var(--muted)}
+.dgrp{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .nil{color:#c9bfd6;padding-left:10px}
 .gaps{display:grid;gap:6px}.gaps li{font-size:14px}
 .gaps ul{margin:4px 0 0;padding-left:20px}
@@ -251,22 +252,31 @@ function guess(name){const m=String(name).match(/^\s*(H|K|HK|Kids?)\s*-?\s*(\d{1
 /* 計算一個班的進度 */
 function planDates(c){if(!c.start||!(c.days||[]).length)return[];const hol=new Set([...(settings().holidays||[]),...(c.skip||[])]);const out=[];const d=pd(c.start);
   for(let n=0;n<800&&out.length<MEET;n++){const s=ds(d);if(c.days.includes(d.getDay())&&!hol.has(s))out.push(s);d.setDate(d.getDate()+1)}return out}
+/* Howdy 單元分 D1–D4：一個 Unit 兩堂，單數堂 = D1・D2，雙數堂 = D3・D4 */
+function subsOf(c,i){const t=SERIES[c.series].main[i-1];
+  if(c.series==="howdy"&&/^Unit \d+$/.test(t)){const a=i%2?1:3;return [{key:`m${i}h${a}`,t:`${t} D${a}`},{key:`m${i}h${a+1}`,t:`${t} D${a+1}`}]}
+  return [{key:`m${i}h`,t}]}
+const fmtN=n=>Number.isInteger(n)?String(n):n.toFixed(1);
 function calc(c){
   if(!c.series)return null;
   const main=SERIES[c.series].main,ph=phonicsOf(c.series,c.book),tk=c.ticks||{},dates=planDates(c),t=today();
   const expected=dates.length?dates.filter(x=>x<=t).length:null;
   const on=(i,k)=>!!tk[`m${i}${k}`];
-  let hMax=0,pMax=0;for(let i=1;i<=MEET;i++){if(on(i,"h"))hMax=i;if(ph&&ph[i-1]&&on(i,"p"))pMax=i}
+  const subOn=(i,key)=>!!tk[key]||!!tk[`m${i}h`];
+  const steps=[];for(let i=1;i<=MEET;i++){const sb=subsOf(c,i);sb.forEach((x,j)=>steps.push({i,k:"h",key:x.key,t:x.t,pos:i-1+(j+1)/sb.length,on:subOn(i,x.key)}))}
+  let hPos=0;steps.forEach(x=>{if(x.on)hPos=x.pos});
+  const hMax=Math.ceil(hPos),last=[...steps].reverse().find(x=>x.on);
+  let pMax=0;for(let i=1;i<=MEET;i++){if(ph&&ph[i-1]&&on(i,"p"))pMax=i}
   const gaps=[],late=[];
-  for(let i=1;i<=MEET;i++){
-    if(!on(i,"h")){if(i<hMax)gaps.push({i,k:"h",t:main[i-1]});else if(expected!=null&&i<=expected)late.push({i,k:"h",t:main[i-1]})}
-    const p=ph&&ph[i-1];if(p&&!p.opt&&!on(i,"p")){if(i<pMax)gaps.push({i,k:"p",t:p.t});else if((expected!=null&&i<=expected)||i<=hMax)late.push({i,k:"p",t:p.t})}
-  }
-  const diff=expected==null?null:hMax-expected;
+  steps.forEach(x=>{if(x.on)return;if(x.pos<hPos)gaps.push(x);else if(expected!=null&&x.pos<=expected)late.push(x)});
+  for(let i=1;i<=MEET;i++){const p=ph&&ph[i-1];if(p&&!p.opt&&!on(i,"p")){const o={i,k:"p",key:`m${i}p`,t:p.t};if(i<pMax)gaps.push(o);else if((expected!=null&&i<=expected)||i<=hMax)late.push(o)}}
+  gaps.sort((a,b)=>a.i-b.i);late.sort((a,b)=>a.i-b.i);
+  const diff=expected==null?null:Math.round((hPos-expected)*10)/10;
   const phLate=late.filter(x=>x.k==="p").length,phGap=gaps.filter(x=>x.k==="p").length;
-  let st;if(diff==null)st={c:"none",l:"未設定上課日"};else if(diff>0)st={c:"ahead",l:`超前 ${diff} 堂`};else if(diff===0)st={c:"ok",l:"進度正常"};else st={c:diff<=-2?"bad":"warn",l:`落後 ${-diff} 堂`};
-  const finished=hMax>=MEET;
-  return{main,ph,dates,expected,hMax,pMax,gaps,late,diff,st,phLate,phGap,finished,on};
+  let st;if(diff==null)st={c:"none",l:"未設定上課日"};else if(diff>0)st={c:"ahead",l:`超前 ${fmtN(diff)} 堂`};else if(diff===0)st={c:"ok",l:"進度正常"};else st={c:diff<=-2?"bad":"warn",l:`落後 ${fmtN(-diff)} 堂`};
+  const finished=hPos>=MEET;
+  const meetState=i=>{const sb=steps.filter(x=>x.i===i),n=sb.filter(x=>x.on).length;return{all:n===sb.length,some:n>0,gap:sb.some(x=>gaps.includes(x)),late:sb.some(x=>late.includes(x))}};
+  return{main,ph,dates,expected,hPos,hMax,pMax,gaps,late,diff,st,phLate,phGap,finished,on,steps,last,meetState,subOn};
 }
 const SLOT=i=>`第 ${i} 堂`;
 
@@ -278,7 +288,7 @@ function render(){
 }
 function barHtml(c,r){
   let h="",p="";for(let i=1;i<=MEET;i++){const now=r.expected===i?" now":"";
-    const hc=r.on(i,"h")?"d":r.gaps.some(g=>g.i===i&&g.k==="h")?"g":r.late.some(g=>g.i===i&&g.k==="h")?"l":"";
+    const ms=r.meetState(i),hc=ms.all?"d":ms.gap?"g":ms.late?"l":ms.some?"x":"";
     h+=`<i class="${hc}${now}" title="${SLOT(i)}：${esc(r.main[i-1])}"></i>`;
     if(r.ph){const x=r.ph[i-1];const pc=!x?"":r.on(i,"p")?"d":r.gaps.some(g=>g.i===i&&g.k==="p")?"g":r.late.some(g=>g.i===i&&g.k==="p")?"l":"";
       p+=`<i class="ph ${pc}" style="${x?"":"background:transparent"}" title="${x?esc(x.t):""}"></i>`}}
@@ -296,7 +306,7 @@ function vOverview(){
   ${rows.filter(keep).map(({n,c,r})=>{
     if(!r||r.diff==null)return `<button class="ovc" data-go="${esc(n)}"><div class="ovtop"><span class="clsname" style="${cv(clsColor(n))}">${esc(n)}</span><span class="book">${esc(bookLabel(c))}</span><span class="badges"><span class="pill p-none">${r?"還沒設定開課日／上課日":"還沒設定教材"}</span></span></div><div class="sub">點進去設定後，就會自動算出照進度應該上到哪裡。</div></button>`;
     const exp=r.expected?`${SLOT(r.expected)} · ${esc(r.main[r.expected-1])}`:"還沒開始";
-    const act=r.hMax?`${SLOT(r.hMax)} · ${esc(r.main[r.hMax-1])}`:"還沒勾選";
+    const act=r.last?`${SLOT(r.last.i)} · ${esc(r.last.t)}`:"還沒勾選";
     const phAct=r.ph?(r.pMax?esc(r.ph[r.pMax-1].t):"還沒勾選"):"—";
     return `<button class="ovc" data-go="${esc(n)}"><div class="ovtop"><span class="clsname" style="${cv(clsColor(n))}">${esc(n)}</span><span class="book">${esc(bookLabel(c))}${r.ph?" ＋ "+phLabel(c):""}</span>
       <span class="badges">${r.finished?`<span class="pill p-ok">本冊已上完</span>`:`<span class="pill p-${r.st.c}">${r.st.l}</span>`}${r.gaps.length?`<span class="pill p-bad">跳過 ${r.gaps.length} 項</span>`:""}${r.phLate?`<span class="pill p-warn">Phonics 落後 ${r.phLate} 項</span>`:""}</span></div>
@@ -331,19 +341,20 @@ function vClass(){
   </div></div>`:"";
   const summary=`<div class="stats">
     <div class="stat" style="${cv("grape")}"><div class="label">照進度今天應到</div><div class="v">${r.expected==null?"—":r.expected}<small style="font-size:14px"> 堂</small></div></div>
-    <div class="stat" style="${cv("mint")}"><div class="label">主課本上到</div><div class="v">${r.hMax}<small style="font-size:14px"> 堂</small></div></div>
+    <div class="stat" style="${cv("mint")}"><div class="label">主課本上到</div><div class="v">${fmtN(r.hPos)}<small style="font-size:14px"> 堂</small></div></div>
     <div class="stat" style="${cv(r.st.c==="ahead"?"sky":r.st.c==="ok"?"mint":r.st.c==="none"?"yellow":"pink")}"><div class="label">狀態</div><div class="v" style="font-size:20px;padding-top:6px">${r.finished?"本冊已上完":r.st.l}</div></div>
     <div class="stat" style="${cv(r.gaps.length?"pink":"mint")}"><div class="label">跳過要補</div><div class="v">${r.gaps.length}</div></div>
     <div class="stat" style="${cv(r.phLate?"orange":"mint")}"><div class="label">Phonics 落後</div><div class="v">${r.ph?r.phLate:"—"}</div></div></div>`;
-  const tkBtn=(i,k,item)=>{if(!item)return `<span class="nil">—</span>`;const key=`m${i}${k}`,t=(c.ticks||{})[key];
-    const isGap=r.gaps.some(g=>g.i===i&&g.k===k),isLate=r.late.some(g=>g.i===i&&g.k===k);
-    return `<button class="tk ${t?"on":""} ${isGap?"gap":""} ${isLate?"late":""} ${item.opt?"opt":""}" data-tick="${key}" ${ro}><span class="box">${t?"✓":""}</span><span class="tx">${esc(item.t)}${item.tm?`<span class="tm">TM: ${esc(item.tm)}</span>`:""}${t?`<small>${mdw(t.at)} 勾選${t.byName?"・"+esc(t.byName):""}</small>`:isGap?`<small style="color:var(--red)">跳過了，記得補</small>`:""}</span></button>`};
+  const tkBtn=(i,k,item,key0)=>{if(!item)return `<span class="nil">—</span>`;const key=key0||`m${i}${k}`,t=(c.ticks||{})[key]||(key0&&(c.ticks||{})[`m${i}h`]);
+    const isGap=r.gaps.some(g=>g.i===i&&g.k===k&&(!key0||g.key===key)),isLate=r.late.some(g=>g.i===i&&g.k===k&&(!key0||g.key===key));
+    return `<button class="tk ${t?"on":""} ${isGap?"gap":""} ${isLate?"late":""} ${item.opt?"opt":""}" data-tick="${key}" data-mi="${i}" ${ro}><span class="box">${t?"✓":""}</span><span class="tx">${esc(item.t)}${item.tm?`<span class="tm">TM: ${esc(item.tm)}</span>`:""}${t?`<small>${mdw(t.at)} 勾選${t.byName?"・"+esc(t.byName):""}</small>`:isGap?`<small style="color:var(--red)">跳過了，記得補</small>`:""}</span></button>`};
+  const mainCell=i=>{const sb=subsOf(c,i);return sb.length===1?tkBtn(i,"h",{t:sb[0].t}):`<div class="dgrp">${sb.map(x=>tkBtn(i,"h",{t:x.t},x.key)).join("")}</div>`};
   const rows=Array.from({length:MEET},(_,k)=>{const i=k+1,d=r.dates[k]||"";
     return `<tr class="${i%2===1?"wkstart":""} ${d&&d<=today()?"past":""} ${r.expected===i?"today":""}"><td class="num">${i%2===1?"W"+Math.ceil(i/2):""}</td><td class="num">${i}</td><td class="dt">${d?mdw(d):"—"}</td>
-      <td>${tkBtn(i,"h",{t:r.main[k]})}</td>${r.ph?`<td>${tkBtn(i,"p",r.ph[k])}</td>`:""}
+      <td>${mainCell(i)}</td>${r.ph?`<td>${tkBtn(i,"p",r.ph[k])}</td>`:""}
       <td style="width:1%"><button class="btn sm" data-upto="${i}" title="把第 1～${i} 堂全部勾起來" ${ro}>勾到這</button></td></tr>`}).join("");
   const hist=(c.history||[]).length?`<div class="card"><h3>本班之前的冊別</h3><ul>${c.history.map(h=>`<li>${esc(SERIES[h.series]?.name||"")} ${h.book}：${mdw(h.start)} 開始 → ${mdw(h.end)} 換冊（主課本上到第 ${h.hMax} 堂${h.gaps?`，當時還有 ${h.gaps} 項沒補`:""}）</li>`).join("")}</ul></div>`:"";
-  return bar+cfg+summary+gapBox+`<div class="card"><div class="row between" style="margin-bottom:8px"><h2>${esc(bookLabel(c))} 進度表</h2><span class="sub">上完一堂就勾一下；跳過的會變紅色，方便之後補齊</span></div>
+  return bar+cfg+summary+gapBox+`<div class="card"><div class="row between" style="margin-bottom:8px"><h2>${esc(bookLabel(c))} 進度表</h2><span class="sub">上完就勾一下；Howdy 每個 Unit 分 D1～D4，D4 和下一課 D1 同一堂上完就兩個都勾</span></div>
     <div style="overflow-x:auto"><table class="sched"><thead><tr><th>週</th><th>堂</th><th>預定日期</th><th>${esc(SERIES[c.series].name)} ${c.book}</th>${r.ph?`<th>${phLabel(c)}</th>`:""}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="sub" style="margin-top:8px">* Extra Review 給老師調整進度用：可以複習前面單元或趕進度，不勾也不算缺漏。</div></div>`+hist;
 }
@@ -377,15 +388,17 @@ document.addEventListener("click",async e=>{
   if(b.id==="saveGuess"){const g=guess(S.cls);return save(cid(),{name:S.cls,series:g.series,book:g.book})}
   if(b.id==="addSkip"){const v=$("#skipIn").value;if(!v)return toast("先選日期");const s=new Set(cur().skip||[]);s.add(v);return save(cid(),{name:S.cls,skip:[...s].sort()})}
   if(b.dataset.unskip){return save(cid(),{name:S.cls,skip:(cur().skip||[]).filter(x=>x!==b.dataset.unskip)})}
-  if(b.dataset.tick){const k=b.dataset.tick,on=!!(cur().ticks||{})[k];return save(cid(),{name:S.cls,ticks:{[k]:on?DEL:tickVal()}})}
+  if(b.dataset.tick){const k=b.dataset.tick,c=cur(),tk=c.ticks||{},i=Number(b.dataset.mi),legacy=`m${i}h`;
+    if(k!==legacy&&tk[legacy]&&/h\d$/.test(k)){const ch={[legacy]:DEL};subsOf(c,i).forEach(x=>{if(x.key!==k)ch[x.key]=tk[legacy]});return save(cid(),{name:S.cls,ticks:ch})}
+    const on=!!tk[k];return save(cid(),{name:S.cls,ticks:{[k]:on?DEL:tickVal()}})}
   if(b.dataset.upto){const n=Number(b.dataset.upto),c=cur(),r=calc(c),tk=c.ticks||{},add={};
-    for(let i=1;i<=n;i++){if(!tk[`m${i}h`])add[`m${i}h`]=tickVal();const p=r.ph&&r.ph[i-1];if(p&&!p.opt&&!tk[`m${i}p`])add[`m${i}p`]=tickVal()}
+    for(let i=1;i<=n;i++){if(!tk[`m${i}h`])subsOf(c,i).forEach(x=>{if(!tk[x.key])add[x.key]=tickVal()});const p=r.ph&&r.ph[i-1];if(p&&!p.opt&&!tk[`m${i}p`])add[`m${i}p`]=tickVal()}
     if(!Object.keys(add).length)return toast("前面都已經勾好了");
     if(await ask(`把第 1～${n} 堂還沒勾的 ${Object.keys(add).length} 項全部勾成「已上完」？`,"全部勾起來"))save(cid(),{name:S.cls,ticks:add}).then(()=>toast("已勾選"));return}
   if(b.id==="nextBook"){const c=cur(),r=calc(c),max=SERIES[c.series].max;
     if(c.book>=max)return toast(`${SERIES[c.series].name} 已經是最後一冊`);
     const d=await ask(`${S.cls} 換成 ${SERIES[c.series].name} ${c.book+1}？目前的勾選會存進「之前的冊別」紀錄，新的一冊從頭開始。`,"換下一冊",`<label class="label">新一冊第 1 堂日期</label><input class="inp" type="date" value="${today()}">`);
-    if(!d)return;const hist=[...(c.history||[]),{series:c.series,book:c.book,start:c.start||"",end:today(),hMax:r.hMax,gaps:r.gaps.length}];
+    if(!d)return;const hist=[...(c.history||[]),{series:c.series,book:c.book,start:c.start||"",end:today(),hMax:fmtN(r.hPos),gaps:r.gaps.length}];
     const{id,...rest}=c;Store.put(cid(),{...rest,name:S.cls,book:c.book+1,start:typeof d==="string"&&d?d:today(),ticks:{},history:hist,updatedAt:Date.now()}).then(()=>toast("已換冊")).catch(writeErr);return}
   if(b.id==="addHol"){const a=$("#holIn").value,z=$("#holTo").value||a;if(!a)return toast("先選日期");const set=new Set(settings().holidays||[]);const d=pd(a),end=pd(z<a?a:z);let n=0;
     while(d<=end&&n<120){set.add(ds(d));d.setDate(d.getDate()+1);n++}return save("__settings",{holidays:[...set].sort()})}
