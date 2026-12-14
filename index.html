@@ -2263,6 +2263,26 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-spjump],[d
   const t=document.getElementById("spov-"+b.dataset.spgo);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})});
 /* 外師未交作業登記（nohw.html）→ 自動轉成「作業」項目 */
 let FT_BUSY=false,FT_AGAIN=false;
+/* 外師頁右側：把登記簿所有「作業類」還欠的學生鏡像給外師頁；外師按完成 → 套用回登記簿 */
+const FT_HIDE=["國一英文"];
+async function ftViewSync(){
+  // 1) 套用外師按的完成／取消
+  for(const rq of S.ftlog.filter(x=>x.kind==="req")){
+    for(const [iid,m] of Object.entries(rq.done||{})){const it=(S.allI||[]).find(i=>i.id===iid);if(!it||it.deleted)continue;const flat={};
+      for(const [sid,fd] of Object.entries(m||{})){const r=(it.results||{})[sid]||{};
+        if(fd&&fd.at&&r.ftd!==fd.at&&r.st!=="done"){flat[`results.${sid}.st`]="done";flat[`results.${sid}.ftd`]=fd.at;flat[`results.${sid}.log.${newKey()}`]={a:"st",v:"done",at:fd.at,by:fd.by||rq.by||null,via:"外師"}}
+        else if(!fd&&r.ftd&&r.st==="done"){const last=logs(r).filter(x=>x.a==="st").pop();if(last&&last.via==="外師"){flat[`results.${sid}.st`]="";flat[`results.${sid}.ftd`]=null;flat[`results.${sid}.log.${newKey()}`]={a:"st",v:"",at:Date.now(),by:rq.by||null,via:"外師"}}}}
+      if(Object.keys(flat).length){flat.updatedAt=Date.now();flat.scoreUpdatedAt=Date.now();try{await Store.update("items",iid,flat)}catch(e){console.warn(e)}}}}
+  // 2) 鏡像
+  const rows=[],cut=Date.now()-14*864e5;
+  classesList().filter(c=>!FT_HIDE.includes(c)).forEach(c=>{const stus=studentsOf(c);itemsOf(c).filter(i=>kindOf(i)==="done"&&!i._mk).forEach(i=>{const miss=[],done=[];
+    stus.forEach(s=>{const st=status(i,s.id),r=res(i,s.id);
+      if(st.out)miss.push({s:s.id,l:st.l});
+      else if(r.st==="done"){const l=logs(r).filter(x=>x.a==="st"&&x.v==="done").pop();if(l&&l.at>cut)done.push({s:s.id,by:who(l.by),u:l.by||"",at:l.at,ft:l.via==="外師"})}});
+    if(miss.length||done.length)rows.push({id:i.id,cls:c,title:i.title||"",date:i.date||"",ft:!!i.fromFT,miss,done})})});
+  const stab=o=>o&&typeof o==="object"?(Array.isArray(o)?"["+o.map(stab).join(",")+"]":"{"+Object.keys(o).sort().map(k=>JSON.stringify(k)+":"+stab(o[k])).join(",")+"}"):JSON.stringify(o??null);
+  const cur=S.ftlog.find(x=>x.id==="gbview");
+  if(!cur||stab(cur.rows||[])!==stab(rows))try{await Store.set("ftlog","gbview",{kind:"view",by:"__gb",rows,updatedAt:Date.now()})}catch(e){console.warn("ftView",e)}}
 /* 外師頁按「完成」→ 寫進登記簿；登記簿的完成狀態 → 回寫給外師頁看 */
 async function ftDoneSync(lg,stus){const gb={};
   for(const t of (lg.tasks||[])){const id="ft_"+lg.id+"_"+t.id,it=(S.allI||[]).find(i=>i.id===id);if(!it||it.deleted)continue;
@@ -2278,7 +2298,7 @@ async function ftDoneSync(lg,stus){const gb={};
   const stab=o=>o&&typeof o==="object"?"{"+Object.keys(o).sort().map(k=>JSON.stringify(k)+":"+stab(o[k])).join(",")+"}":JSON.stringify(o??null);
   if(stab(gb)!==stab(lg.gb||{}))try{await Store.update("ftlog",lg.id,{gb})}catch(_){}}
 async function ftSync(){if(FT_BUSY){FT_AGAIN=true;return}if(!S.started||S.readOnly||!S.ready?.s||!S.ready?.i||!S.ftlog)return;FT_BUSY=true;
-  try{for(const lg of S.ftlog){if(lg.deleted)continue;const stus=studentsOf(lg.cls);if(!stus.length)continue;const keep=new Set();
+  try{await ftViewSync();for(const lg of S.ftlog){if(lg.deleted||lg.kind)continue;const stus=studentsOf(lg.cls);if(!stus.length)continue;const keep=new Set();
       for(const t of (lg.tasks||[])){const id="ft_"+lg.id+"_"+t.id;keep.add(id);const miss=(t.missing||[]),hash=JSON.stringify([t.task,miss,t.nobag||[],lg.date]);
         const it=(S.allI||[]).find(i=>i.id===id);if(it&&it.ftHash===hash&&!it.deleted)continue;
         const title="外師："+(t.task||"作業"),who=lg.byName||lg.byEmail||"外師";
@@ -2289,10 +2309,9 @@ async function ftSync(){if(FT_BUSY){FT_AGAIN=true;return}if(!S.started||S.readOn
             if(on&&!was){flat[`results.${s.id}.st`]="";flat[`results.${s.id}.log.${newKey()}`]={a:"ft",nb:(t.nobag||[]).includes(s.id),at:lg.updatedAt||Date.now(),by:lg.by||null}}else if(!on&&was&&r&&r.st==="")flat[`results.${s.id}.st`]="done";else if(!r)flat[`results.${s.id}.st`]=on?"":"done";
             flat[`results.${s.id}.nb`]=on&&(t.nobag||[]).includes(s.id)?true:null});
           await Store.update("items",id,flat)}}
-      await ftDoneSync(lg,stus);
       for(const it of (S.allI||[]))if(it.fromFT&&!it.deleted&&it.id.startsWith("ft_"+lg.id+"_")&&!keep.has(it.id))await Store.update("items",it.id,{deleted:true,deletedAt:Date.now()})}}
   catch(e){console.warn("ftSync",e)}finally{FT_BUSY=false;if(FT_AGAIN){FT_AGAIN=false;setTimeout(ftSync,500)}}}
-setInterval(()=>{if(S.ftlog)ftSync()},30000);
+setInterval(()=>{if(S.ftlog)ftSync()},20000);
 /* 拖曳調整 Speaklens 學生順序 */
 const spClear=()=>document.querySelectorAll("tr.drop-above,tr.drop-below,tr.dragging").forEach(r=>r.classList.remove("drop-above","drop-below","dragging"));
 document.addEventListener("pointerdown",e=>{const h=e.target.closest(".sphandle");if(h&&!S.readOnly){const tr=h.closest("tr[data-sprow]");if(tr)tr.draggable=true}});

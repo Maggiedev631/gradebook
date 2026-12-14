@@ -86,7 +86,7 @@ const md=d=>`${Number(d.slice(5,7))}/${Number(d.slice(8,10))}`;
 const newKey=()=>Math.random().toString(36).slice(2,10);
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2400)}
 firebase.initializeApp(window.FIREBASE_CONFIG);const fs=firebase.firestore();try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(_){}const auth=firebase.auth();
-const S={sideTab:"miss",user:null,students:[],logs:[],cls:"",date:today(),tasks:[],editId:null,ready:false,err:""};
+const S={sideTab:"miss",sideCls:"all",all:[],user:null,students:[],logs:[],cls:"",date:today(),tasks:[],editId:null,ready:false,err:""};
 const HIDE_CLS=["國一英文"];
 const classes=()=>[...new Set(S.students.map(s=>s.cls))].filter(c=>!HIDE_CLS.includes(c)).sort((a,b)=>a.localeCompare(b,"zh-Hant",{numeric:true}));
 const stusOf=c=>S.students.filter(s=>s.cls===c).sort((a,b)=>(Number(a.seat)||999)-(Number(b.seat)||999)||a.name.localeCompare(b.name));
@@ -121,7 +121,8 @@ function cellState(lg,t,sid){const g=(lg.gb||{})[t.id]?.[sid],fd=(lg.ftDone||{})
   if(g&&g.st==="ex")return{st:"ex"};
   return{st:"miss",absent:g&&g.st==="absent",nb:(t.nobag||[]).includes(sid)}}
 const fmtAt=a=>{if(!a)return"";const d=new Date(a);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
-function renderSide(){const el=$("#side");if(!el)return;if(!S.user||!S.ready||S.err){el.innerHTML="";return}
+function renderSide(){return renderSide2()}
+function renderSideOld(){const el=$("#side");if(!el)return;if(!S.user||!S.ready||S.err){el.innerHTML="";return}
   const logs=S.logs.filter(l=>!l.deleted).slice().sort((a,b)=>b.date.localeCompare(a.date)||a.cls.localeCompare(b.cls));
   const groups=[];let nMiss=0,nDone=0;
   logs.forEach(lg=>(lg.tasks||[]).forEach(t=>{const rows=(t.missing||[]).map(sid=>({sid,...cellState(lg,t,sid)}));
@@ -135,6 +136,29 @@ function renderSide(){const el=$("#side");if(!el)return;if(!S.user||!S.ready||S.
         ?`<div class="orow"><div><div class="n">${esc(stuName(r.sid))}</div><div class="s">${r.absent?"Absent 請假":"Not handed in 未交"}${r.nb?" · 🎒 no bag":""}</div></div><button class="btn sm ok" data-fdone="${g.lg.id}|${g.t.id}|${r.sid}">✓ Done 完成</button></div>`
         :`<div class="orow done"><div><div class="n">✓ ${esc(stuName(r.sid))}</div><div class="s">by ${esc(r.by)}${r.at?" · "+fmtAt(r.at):""}${r.pending?" · syncing…":""}</div></div>${r.undo?`<button class="btn sm" data-fundo="${g.lg.id}|${g.t.id}|${r.sid}">Undo</button>`:""}</div>`).join("")}</div>`).join("")
     :`<div class="hint" style="margin-top:12px">${tab==="miss"?"🎉 Nothing missing! 全部都交了":"Nothing yet."}</div>`}</div>`}
+const myReq=()=>S.all.find(x=>x.id==="req_"+S.user.uid);
+function renderSide2(){const el=$("#side");if(!el)return;if(!S.user||!S.ready||S.err){el.innerHTML="";return}
+  const view=S.all.find(x=>x.id==="gbview"),rq=(myReq()||{}).done||{},uid=S.user.uid;
+  if(!view){el.innerHTML=`<div class="card"><h3>📋 Still missing 還沒交</h3><div class="hint">Waiting for Maggie's gradebook to sync… 等待成績登記簿同步（Maggie 打開登記簿後就會出現）</div></div>`;return}
+  const cls=["all",...new Set((view.rows||[]).map(r=>r.cls))].filter(c=>!HIDE_CLS.includes(c));if(!cls.includes(S.sideCls))S.sideCls="all";
+  let nMiss=0,nDone=0;const groups=[];
+  (view.rows||[]).filter(r=>!HIDE_CLS.includes(r.cls)&&(S.sideCls==="all"||r.cls===S.sideCls)).sort((a,b)=>b.date.localeCompare(a.date)||a.cls.localeCompare(b.cls)).forEach(r=>{const q=rq[r.id]||{};
+    const miss=[],done=[];
+    r.miss.forEach(m=>{const fd=q[m.s];if(fd)done.push({s:m.s,by:"you 你",at:fd.at,undo:true,pending:true});else miss.push(m)});
+    r.done.forEach(d=>{if(done.some(x=>x.s===d.s))return;done.push({s:d.s,by:d.ft&&d.u===uid?"you 你":d.by,at:d.at,undo:d.ft&&d.u===uid&&!!q[d.s]})});
+    nMiss+=miss.length;nDone+=done.length;groups.push({r,miss,done})});
+  const tab=S.sideTab,list=groups.filter(g=>(tab==="miss"?g.miss:g.done).length);
+  el.innerHTML=`<div class="card"><h3>📋 Still missing 還沒交</h3><div class="hint">Synced with Maggie's gradebook. Tap <b>Done</b> when a student hands it in.<br>和 Maggie 的成績登記簿同步，學生補交後按「Done」。</div>
+    <div class="chips" style="margin-top:8px">${cls.map(c=>`<button class="chip" style="padding:4px 12px;font-size:14px" data-scls="${esc(c)}" aria-pressed="${c===S.sideCls}">${c==="all"?"All":esc(c)}</button>`).join("")}</div>
+    <div class="tabs"><button class="chip" data-stab="miss" aria-pressed="${tab==="miss"}">Missing ${nMiss}</button><button class="chip" data-stab="done" aria-pressed="${tab==="done"}">Done ${nDone}</button></div>
+    ${list.length?list.map(g=>`<div class="ow"><div class="hd">${g.r.date?md(g.r.date):""} <span class="tag">${esc(g.r.cls)}</span> <span class="t">${esc(g.r.title)}</span></div>
+      ${(tab==="miss"?g.miss:g.done).map(x=>tab==="miss"
+        ?`<div class="orow"><div><div class="n">${esc(stuName(x.s))}</div><div class="s">${esc(x.l)}</div></div><button class="btn sm ok" data-fdone="${g.r.id}|${x.s}">✓ Done 完成</button></div>`
+        :`<div class="orow done"><div><div class="n">✓ ${esc(stuName(x.s))}</div><div class="s">by ${esc(x.by)}${x.at?" · "+fmtAt(x.at):""}${x.pending?" · syncing…":""}</div></div>${x.undo?`<button class="btn sm" data-fundo="${g.r.id}|${x.s}">Undo</button>`:""}</div>`).join("")}</div>`).join("")
+    :`<div class="hint" style="margin-top:12px">${tab==="miss"?"🎉 Nothing missing! 全部都交了":"Nothing yet."}</div>`}</div>`}
+async function setDone2(v,on){const[iid,sid]=v.split("|"),u=S.user;
+  try{await fs.collection("ftlog").doc("req_"+u.uid).set({kind:"req",by:u.uid,byEmail:u.email,byName:u.displayName||"",updatedAt:Date.now(),done:{[iid]:{[sid]:on?{at:Date.now(),by:u.uid,name:u.displayName||u.email}:null}}},{merge:true});toast(on?`${stuName(sid)} ✓ Done 已完成`:"Undone 已取消")}
+  catch(e){toast(e.code==="permission-denied"?"No permission — please tell Maggie":"Failed, please try again")}}
 async function setDone(v,on){const[lid,tid,sid]=v.split("|");
   try{await fs.collection("ftlog").doc(lid).update({[`ftDone.${tid}.${sid}`]:on?{at:Date.now(),by:S.user.uid,name:S.user.displayName||S.user.email}:null});toast(on?`${stuName(sid)} ✓ Done 已完成`:"Undone 已取消")}
   catch(e){toast(e.code==="permission-denied"?"No permission — please tell Maggie":"Failed, please try again")}}
@@ -150,8 +174,9 @@ async function save(){const tasks=S.tasks.map(t=>({id:t.id,task:t.task.trim(),mi
   finally{b.disabled=false}}
 document.addEventListener("click",e=>{const b=e.target.closest("button,[data-tog]");if(!b)return;
   if(b.dataset.stab){S.sideTab=b.dataset.stab;return renderSide()}
-  if(b.dataset.fdone)return setDone(b.dataset.fdone,true);
-  if(b.dataset.fundo)return setDone(b.dataset.fundo,false);
+  if(b.dataset.scls){S.sideCls=b.dataset.scls;return renderSide()}
+  if(b.dataset.fdone)return setDone2(b.dataset.fdone,true);
+  if(b.dataset.fundo)return setDone2(b.dataset.fundo,false);
   if(b.id==="login"){auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(()=>{});return}
   if(b.id==="logout"){auth.signOut();return}
   if(b.dataset.cls){S.cls=b.dataset.cls;loadForm();return render()}
@@ -169,7 +194,7 @@ auth.onAuthStateChanged(u=>{unsub.forEach(f=>f());unsub=[];S.user=u;S.ready=fals
   let got=0;const done=()=>{if(++got>=2&&!S.ready){S.ready=true;loadForm()}render()};
   const err=e=>{S.err=e&&e.code==="permission-denied"?"This Google account doesn't have access yet. Please ask Maggie to add you. 這個帳號還沒有權限，請聯絡 Maggie。":"Connection problem — please reload. 連線中斷，請重新整理。";render()};
   unsub.push(fs.collection("students").onSnapshot(s=>{S.students=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>!x.deleted&&x.cls);done()},err));
-  unsub.push(fs.collection("ftlog").where("by","==",u.uid).onSnapshot(s=>{S.logs=s.docs.map(d=>({id:d.id,...d.data()}));if(S.ready&&document.activeElement?.dataset?.task){renderSide();return}done()},err));
+  unsub.push(fs.collection("ftlog").onSnapshot(s=>{S.all=s.docs.map(d=>({id:d.id,...d.data()}));S.logs=S.all.filter(x=>x.by===u.uid&&!x.kind);if(S.ready&&document.activeElement?.dataset?.task){renderSide();return}done()},err));
 });
 </script>
 </body>
