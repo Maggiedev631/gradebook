@@ -650,6 +650,7 @@ function preJoin(item,sid){const st=S.students.find(x=>x.id===sid);if(!st||!st.j
 function status0(item,sid){
   if(item._mk){const m=item._mk;if(m.done)return{c:"ok",l:"已補課"+(m.doneDate?" "+md(m.doneDate):"")};const pg=mkProg(m);if(pg.n)return{c:"abs",l:`已補 ${pg.n}/${pg.lines.length}`+(m.planDate?` · 預計 ${md(m.planDate)}`:""),out:true};return{c:"miss",l:m.planDate?"預計 "+md(m.planDate)+(m.planTime?" "+m.planTime:"")+" 補課":"未補課",out:true}}
   if(res(item,sid).exempt)return{c:"ex",l:kindOf(item)==="done"?"不用做":"不用考"};
+  if(item.fromFT&&res(item,sid).nb&&res(item,sid).st==="")return{c:"miss",l:"未交・沒帶美語袋",out:true};
   if(preJoin(item,sid))return{c:"ex",l:"入班前・不用"+(kindOf(item)==="done"?"做":"考")};
   const r=res(item,sid),kind=kindOf(item);
   if(kind==="score"){
@@ -1855,6 +1856,7 @@ function start(){
   unsubs.push(Store.listen("sexams",d=>{S.sexams=d;render()},()=>{}));
   unsubs.push(Store.listen("jlog",d=>{S.jlog=d;render()},()=>{}));
   unsubs.push(Store.listen("makeups",d=>{S.allM=d;S.makeups=d.filter(x=>!x.deleted);render()},()=>{}));
+  unsubs.push(Store.listen("ftlog",d=>{S.ftlog=d;ftSync()},()=>{}));
   unsubs.push(Store.listen("diary",d=>{S.allD=d;S.diary=d.filter(x=>!x.deleted);render()},()=>{}));
   unsubs.push(Store.listen("teachers",d=>{d.forEach(t=>NAMES[t.id]=t.name||t.email||"老師");render()},()=>{}));
 }
@@ -2258,6 +2260,23 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-donetag]")
 document.addEventListener("click",e=>{const b=e.target.closest("[data-spjump],[data-spgo]");if(!b)return;
   if(b.dataset.spjump){S.spCls=b.dataset.spjump;render();const t=document.querySelector(".sptblwrap")||document.querySelector("#spAddF");(t?.closest(".card")||t)?.scrollIntoView({behavior:"smooth",block:"start"});return}
   const t=document.getElementById("spov-"+b.dataset.spgo);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})});
+/* 外師未交作業登記（nohw.html）→ 自動轉成「作業」項目 */
+let FT_BUSY=false,FT_AGAIN=false;
+async function ftSync(){if(FT_BUSY){FT_AGAIN=true;return}if(!S.started||S.readOnly||!S.ready?.s||!S.ready?.i||!S.ftlog)return;FT_BUSY=true;
+  try{for(const lg of S.ftlog){if(lg.deleted)continue;const stus=studentsOf(lg.cls);if(!stus.length)continue;const keep=new Set();
+      for(const t of (lg.tasks||[])){const id="ft_"+lg.id+"_"+t.id;keep.add(id);const miss=(t.missing||[]),hash=JSON.stringify([t.task,miss,t.nobag||[],lg.date]);
+        const it=(S.allI||[]).find(i=>i.id===id);if(it&&it.ftHash===hash&&!it.deleted)continue;
+        const title="外師："+(t.task||"作業"),who=lg.byName||lg.byEmail||"外師";
+        if(!it){const results={};stus.forEach(s=>results[s.id]=miss.includes(s.id)?{st:"",...((t.nobag||[]).includes(s.id)?{nb:true}:{})}:{st:"done"});
+          await Store.set("items",id,{cls:lg.cls,type:"hw",title,date:lg.date,results,fromFT:true,ftBy:who,ftMissing:miss,ftHash:hash,createdAt:Date.now(),createdBy:ME||null})}
+        else{const prev=new Set(it.ftMissing||[]),flat={title,date:lg.date,ftMissing:miss,ftHash:hash,deleted:false,updatedAt:Date.now()};
+          stus.forEach(s=>{const on=miss.includes(s.id),was=prev.has(s.id),r=(it.results||{})[s.id];
+            if(on&&!was)flat[`results.${s.id}.st`]="";else if(!on&&was&&r&&r.st==="")flat[`results.${s.id}.st`]="done";else if(!r)flat[`results.${s.id}.st`]=on?"":"done";
+            flat[`results.${s.id}.nb`]=on&&(t.nobag||[]).includes(s.id)?true:null});
+          await Store.update("items",id,flat)}}
+      for(const it of (S.allI||[]))if(it.fromFT&&!it.deleted&&it.id.startsWith("ft_"+lg.id+"_")&&!keep.has(it.id))await Store.update("items",it.id,{deleted:true,deletedAt:Date.now()})}}
+  catch(e){console.warn("ftSync",e)}finally{FT_BUSY=false;if(FT_AGAIN){FT_AGAIN=false;setTimeout(ftSync,500)}}}
+setInterval(()=>{if(S.ftlog)ftSync()},30000);
 /* 拖曳調整 Speaklens 學生順序 */
 const spClear=()=>document.querySelectorAll("tr.drop-above,tr.drop-below,tr.dragging").forEach(r=>r.classList.remove("drop-above","drop-below","dragging"));
 document.addEventListener("pointerdown",e=>{const h=e.target.closest(".sphandle");if(h&&!S.readOnly){const tr=h.closest("tr[data-sprow]");if(tr)tr.draggable=true}});

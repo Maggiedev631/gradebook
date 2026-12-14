@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>No Homework Log · 未交作業登記</title>
+<script>
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCMLopKavGeDAZn3fQH12oCQarA8FgbP1k",
+  authDomain: "gradeb-a367f.firebaseapp.com",
+  projectId: "gradeb-a367f",
+  storageBucket: "gradeb-a367f.firebasestorage.app",
+  messagingSenderId: "397670471065",
+  appId: "1:397670471065:web:d858f94c57b707f127af08"
+};
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Noto+Sans+TC:wght@500;700&display=swap">
+<style>
+:root{--ink:#2a1f3d;--muted:#7c7090;--line:#ece4f3;--sunk:#f6f3fa;--pink:#e2457c;--pink-s:#ffe2ec;--mint:#14a898;--mint-s:#d6f5f0;--sky:#3b82f6;--sky-s:#dfeaff;--grape:#8b5cf6;--grape-s:#ece4ff;--red:#e2334f;--red-s:#ffe0e6;--amber:#c27a00;--amber-s:#fff0cc}
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,"Noto Sans TC",system-ui,sans-serif;color:var(--ink);background:#fbf8fd;font-size:16px}
+.wrap{max-width:880px;margin:0 auto;padding:22px 16px 80px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{margin:0;font-size:26px}h1 small{display:block;font-size:14px;color:var(--muted);font-weight:700}
+.card{background:#fff;border:2px solid var(--line);border-radius:22px;padding:18px;margin-bottom:16px;box-shadow:0 6px 18px rgba(80,50,140,.06)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;font:inherit;font-weight:800;cursor:pointer}
+.btn.primary{background:var(--pink);border-color:var(--pink);color:#fff}
+.btn.sm{padding:5px 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.lbl{font-weight:800;font-size:14px;color:var(--muted);margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px;font:inherit;font-weight:800;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
+input[type=text],input[type=date]{font:inherit;border:2px solid var(--line);border-radius:14px;padding:9px 12px;background:#fff;width:100%}
+input:focus{outline:none;border-color:var(--grape)}
+.task{border:2px dashed var(--line);border-radius:18px;padding:14px;margin-top:12px;background:var(--sunk)}
+.task .top{display:flex;gap:8px;align-items:center}
+.task .num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--grape-s);color:var(--grape);display:grid;place-items:center;font-weight:800}
+.stus{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.stu{display:flex;flex-direction:column;gap:4px;border:2px solid var(--line);background:#fff;border-radius:14px;padding:8px 10px;cursor:pointer;user-select:none}
+.stu b{font-size:15px}
+.stu .st{font-size:12.5px;color:var(--muted);font-weight:700}
+.stu.miss{border-color:var(--red);background:var(--red-s)}
+.stu.miss .st{color:var(--red)}
+.stu .bag{align-self:flex-start;border:1.5px solid var(--line);background:#fff;border-radius:999px;font-size:12px;font-weight:800;padding:1px 8px;cursor:pointer}
+.stu .bag[aria-pressed=true]{background:var(--grape);border-color:var(--grape);color:#fff}
+.x{border:0;background:none;font-size:20px;color:var(--muted);cursor:pointer;padding:0 6px}
+.hint{font-size:14px;color:var(--muted)}
+.ok{color:var(--mint);font-weight:800}
+.hist{display:grid;gap:8px}
+.hrow{display:flex;justify-content:space-between;gap:10px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff}
+.hrow .t{font-size:14px;color:var(--muted)}
+.tag{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:800;background:var(--sky-s);color:var(--sky)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-weight:800;opacity:0;transition:.2s;pointer-events:none}
+#toast.on{opacity:1}
+.empty{text-align:center;color:var(--muted);padding:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>📝 No Homework Log<small>未交作業登記 · for foreign teachers</small></h1><div class="row"><span class="hint" id="me"></span><button class="btn sm" id="logout" hidden>Sign out</button></div></header>
+  <div id="view"><div class="card empty">Loading…</div></div>
+</div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0"),today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const md=d=>`${Number(d.slice(5,7))}/${Number(d.slice(8,10))}`;
+const newKey=()=>Math.random().toString(36).slice(2,10);
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2400)}
+firebase.initializeApp(window.FIREBASE_CONFIG);const fs=firebase.firestore();try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(_){}const auth=firebase.auth();
+const S={user:null,students:[],logs:[],cls:"",date:today(),tasks:[],editId:null,ready:false,err:""};
+const classes=()=>[...new Set(S.students.map(s=>s.cls))].sort((a,b)=>a.localeCompare(b,"zh-Hant",{numeric:true}));
+const stusOf=c=>S.students.filter(s=>s.cls===c).sort((a,b)=>(Number(a.seat)||999)-(Number(b.seat)||999)||a.name.localeCompare(b.name));
+const docId=(c,d)=>"ft_"+d.replace(/-/g,"")+"_"+[...c].map(ch=>ch.charCodeAt(0).toString(36)).join("");
+function loadForm(){const l=S.logs.find(x=>x.cls===S.cls&&x.date===S.date);S.editId=l?l.id:null;S.tasks=l?JSON.parse(JSON.stringify(l.tasks||[])):[{id:newKey(),task:"",missing:[],nobag:[]}];if(!S.tasks.length)S.tasks=[{id:newKey(),task:"",missing:[],nobag:[]}]}
+function render(){
+  if(!S.user){$("#view").innerHTML=`<div class="card empty"><p><b>Please sign in with your Google account</b><br>請用 Google 帳號登入</p><button class="btn primary" id="login">Sign in with Google</button></div>`;return}
+  if(S.err){$("#view").innerHTML=`<div class="card empty"><b>${esc(S.err)}</b></div>`;return}
+  if(!S.ready){$("#view").innerHTML=`<div class="card empty">Loading…</div>`;return}
+  const cl=classes();if(!cl.includes(S.cls)){S.cls=cl[0]||"";loadForm()}
+  const stus=stusOf(S.cls),mine=S.logs.slice().sort((a,b)=>b.date.localeCompare(a.date)||a.cls.localeCompare(b.cls)).slice(0,20);
+  $("#view").innerHTML=`<div class="card">
+    <div class="lbl">Date 日期</div><input type="date" id="date" value="${S.date}" style="max-width:220px">
+    <div class="lbl" style="margin-top:12px">Class 班級</div><div class="chips">${cl.map(c=>`<button class="chip" data-cls="${esc(c)}" aria-pressed="${c===S.cls}">${esc(c)}</button>`).join("")}</div>
+    ${S.editId?`<div class="hint" style="margin-top:10px">✏️ You already logged ${esc(S.cls)} for ${md(S.date)} — editing it. 這天已登記過，可以修改。</div>`:""}
+  </div>
+  <div class="card"><div class="row" style="justify-content:space-between"><b style="font-size:18px">Homework not handed in · ${esc(S.cls)} · ${md(S.date)}</b></div>
+    <div class="hint">Type the homework, then tap the students who did <b>NOT</b> hand it in (they turn red). Tap “no bag” if they forgot their English bag.<br>輸入作業內容，點選「沒交」的學生（變紅色）。</div>
+    ${S.tasks.map((t,k)=>`<div class="task"><div class="top"><span class="num">${k+1}</span><input type="text" data-task="${t.id}" value="${esc(t.task)}" placeholder="e.g. C15-C24 x3 + c x1 / Oral Test QA x1">${S.tasks.length>1?`<button class="x" data-deltask="${t.id}" title="Remove">×</button>`:""}</div>
+      <div class="stus">${stus.map(s=>{const m=t.missing.includes(s.id),b=(t.nobag||[]).includes(s.id);return `<div class="stu ${m?"miss":""}" data-tog="${t.id}|${s.id}"><b>${esc(s.name)}</b><span class="st">${m?"✗ Not handed in":"✓ OK"}</span>${m?`<button class="bag" data-bag="${t.id}|${s.id}" aria-pressed="${b}">🎒 no bag</button>`:""}</div>`}).join("")||`<div class="hint">No students in this class.</div>`}</div></div>`).join("")}
+    <div class="row" style="margin-top:12px"><button class="btn sm" id="addTask">＋ Add another homework</button></div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end"><span class="hint" id="sum"></span><button class="btn primary" id="save">Save 儲存</button></div>
+  </div>
+  <div class="card"><b style="font-size:18px">My recent logs 最近的登記</b>
+    <div class="hist" style="margin-top:10px">${mine.length?mine.map(l=>{const n=new Set((l.tasks||[]).flatMap(t=>t.missing||[])).size;return `<div class="hrow"><div><b>${md(l.date)}</b> <span class="tag">${esc(l.cls)}</span> <span class="t">${esc((l.tasks||[]).map(t=>t.task).filter(Boolean).join(" / "))}</span></div><div class="row"><span class="t">${n} student${n===1?"":"s"}</span><button class="btn sm" data-open="${esc(l.cls)}|${l.date}">Open</button></div></div>`}).join(""):`<div class="hint">Nothing yet.</div>`}</div></div>`;
+  sum();
+}
+function sum(){const e=$("#sum");if(!e)return;const n=new Set(S.tasks.flatMap(t=>t.missing)).size;e.textContent=n?`${n} student(s) marked`:"Nobody marked = everyone handed in"}
+async function save(){const tasks=S.tasks.map(t=>({id:t.id,task:t.task.trim(),missing:t.missing,nobag:(t.nobag||[]).filter(x=>t.missing.includes(x))})).filter(t=>t.task||t.missing.length);
+  if(!tasks.length){toast("Please type the homework first");return}
+  if(tasks.some(t=>!t.task)){toast("Please type the homework name");return}
+  const id=S.editId||docId(S.cls,S.date),old=S.logs.find(x=>x.id===id);
+  const b=$("#save");b.disabled=true;
+  try{await fs.collection("ftlog").doc(id).set({cls:S.cls,date:S.date,tasks,by:S.user.uid,byEmail:S.user.email,byName:S.user.displayName||"",updatedAt:Date.now(),createdAt:old?.createdAt||Date.now()},{merge:true});
+    S.editId=id;toast("Saved! 已儲存 ✓")}
+  catch(e){toast(e.code==="permission-denied"?"No permission — please tell Maggie":"Save failed, please try again")}
+  finally{b.disabled=false}}
+document.addEventListener("click",e=>{const b=e.target.closest("button,[data-tog]");if(!b)return;
+  if(b.id==="login"){auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(()=>{});return}
+  if(b.id==="logout"){auth.signOut();return}
+  if(b.dataset.cls){S.cls=b.dataset.cls;loadForm();return render()}
+  if(b.dataset.open){const[c,d]=b.dataset.open.split("|");S.cls=c;S.date=d;loadForm();window.scrollTo({top:0,behavior:"smooth"});return render()}
+  if(b.id==="addTask"){S.tasks.push({id:newKey(),task:"",missing:[],nobag:[]});render();document.querySelector(`[data-task="${S.tasks[S.tasks.length-1].id}"]`)?.focus();return}
+  if(b.dataset.deltask){S.tasks=S.tasks.filter(t=>t.id!==b.dataset.deltask);return render()}
+  if(b.dataset.bag){e.stopPropagation();const[tid,sid]=b.dataset.bag.split("|"),t=S.tasks.find(x=>x.id===tid);t.nobag=t.nobag||[];t.nobag=t.nobag.includes(sid)?t.nobag.filter(x=>x!==sid):[...t.nobag,sid];return render()}
+  if(b.dataset.tog){const[tid,sid]=b.dataset.tog.split("|"),t=S.tasks.find(x=>x.id===tid);t.missing=t.missing.includes(sid)?t.missing.filter(x=>x!==sid):[...t.missing,sid];return render()}
+  if(b.id==="save")return save();
+});
+document.addEventListener("input",e=>{if(e.target.dataset.task){const t=S.tasks.find(x=>x.id===e.target.dataset.task);if(t)t.task=e.target.value}});
+document.addEventListener("change",e=>{if(e.target.id==="date"&&e.target.value){S.date=e.target.value;loadForm();render()}});
+let unsub=[];
+auth.onAuthStateChanged(u=>{unsub.forEach(f=>f());unsub=[];S.user=u;S.ready=false;S.err="";$("#me").textContent=u?u.email:"";$("#logout").hidden=!u;render();if(!u)return;
+  let got=0;const done=()=>{if(++got>=2&&!S.ready){S.ready=true;loadForm()}render()};
+  const err=e=>{S.err=e&&e.code==="permission-denied"?"This Google account doesn't have access yet. Please ask Maggie to add you. 這個帳號還沒有權限，請聯絡 Maggie。":"Connection problem — please reload. 連線中斷，請重新整理。";render()};
+  unsub.push(fs.collection("students").onSnapshot(s=>{S.students=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>!x.deleted&&x.cls);done()},err));
+  unsub.push(fs.collection("ftlog").where("by","==",u.uid).onSnapshot(s=>{S.logs=s.docs.map(d=>({id:d.id,...d.data()}));done()},err));
+});
+</script>
+</body>
+</html>
