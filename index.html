@@ -879,7 +879,8 @@ function logText(l,item){
   if(l.a==="absok")return l.v?"缺考，標記完成（不需補考）":"取消缺考完成標記";
   if(l.a==="mk")return `登記補考 ${l.v}（補考日 ${md(l.date)}）`;
   if(l.a==="mkdel")return `刪除補考 ${l.v??""}`;
-  if(l.a==="st")return {done:"標記完成","":"改為未交",absent:"標記請假"}[l.v]??"更新狀態";
+  if(l.a==="ft")return "外師登記未交"+(l.nb?"（沒帶美語袋）":"");
+  if(l.a==="st")return ({done:"標記完成","":"改為未交",absent:"標記請假"}[l.v]??"更新狀態")+(l.via?"（"+l.via+"頁面）":"");
   return "更新";
 }
 function recordRows(){
@@ -1856,7 +1857,7 @@ function start(){
   unsubs.push(Store.listen("sexams",d=>{S.sexams=d;render()},()=>{}));
   unsubs.push(Store.listen("jlog",d=>{S.jlog=d;render()},()=>{}));
   unsubs.push(Store.listen("makeups",d=>{S.allM=d;S.makeups=d.filter(x=>!x.deleted);render()},()=>{}));
-  unsubs.push(Store.listen("ftlog",d=>{S.ftlog=d;ftSync()},()=>{}));
+  unsubs.push(Store.listen("ftlog",d=>{S.ftlog=d;d.forEach(l=>{if(l.by&&!NAMES[l.by])NAMES[l.by]=l.byName||l.byEmail||"外師"});ftSync()},()=>{}));
   unsubs.push(Store.listen("diary",d=>{S.allD=d;S.diary=d.filter(x=>!x.deleted);render()},()=>{}));
   unsubs.push(Store.listen("teachers",d=>{d.forEach(t=>NAMES[t.id]=t.name||t.email||"老師");render()},()=>{}));
 }
@@ -2262,18 +2263,33 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-spjump],[d
   const t=document.getElementById("spov-"+b.dataset.spgo);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})});
 /* 外師未交作業登記（nohw.html）→ 自動轉成「作業」項目 */
 let FT_BUSY=false,FT_AGAIN=false;
+/* 外師頁按「完成」→ 寫進登記簿；登記簿的完成狀態 → 回寫給外師頁看 */
+async function ftDoneSync(lg,stus){const gb={};
+  for(const t of (lg.tasks||[])){const id="ft_"+lg.id+"_"+t.id,it=(S.allI||[]).find(i=>i.id===id);if(!it||it.deleted)continue;
+    const fdm=(lg.ftDone||{})[t.id]||{},flat={};
+    for(const sid of (t.missing||[])){const r=(it.results||{})[sid]||{},fd=fdm[sid];
+      if(fd&&fd.at&&r.ftd!==fd.at&&r.st!=="done"){flat[`results.${sid}.st`]="done";flat[`results.${sid}.nb`]=null;flat[`results.${sid}.ftd`]=fd.at;flat[`results.${sid}.log.${newKey()}`]={a:"st",v:"done",at:fd.at,by:fd.by||lg.by||null,via:"外師"}}
+      else if(!fd&&r.ftd&&r.st==="done"){const last=logs(r).filter(x=>x.a==="st").pop();if(last&&last.via==="外師"){flat[`results.${sid}.st`]="";flat[`results.${sid}.ftd`]=null;flat[`results.${sid}.log.${newKey()}`]={a:"st",v:"",at:Date.now(),by:lg.by||null,via:"外師"}}}}
+    if(Object.keys(flat).length){flat.updatedAt=Date.now();flat.scoreUpdatedAt=Date.now();await Store.update("items",id,flat);continue}
+    const g={};(t.missing||[]).forEach(sid=>{const r=res(it,sid);
+      if(r.st==="done"){const l=logs(r).filter(x=>x.a==="st"&&x.v==="done").pop();g[sid]={st:"done",at:l?.at||null,by:l?.by?who(l.by):"",ft:l?.via==="外師"}}
+      else if(r.exempt)g[sid]={st:"ex"};else if(r.st==="absent")g[sid]={st:"absent"}});
+    gb[t.id]=g}
+  const stab=o=>o&&typeof o==="object"?"{"+Object.keys(o).sort().map(k=>JSON.stringify(k)+":"+stab(o[k])).join(",")+"}":JSON.stringify(o??null);
+  if(stab(gb)!==stab(lg.gb||{}))try{await Store.update("ftlog",lg.id,{gb})}catch(_){}}
 async function ftSync(){if(FT_BUSY){FT_AGAIN=true;return}if(!S.started||S.readOnly||!S.ready?.s||!S.ready?.i||!S.ftlog)return;FT_BUSY=true;
   try{for(const lg of S.ftlog){if(lg.deleted)continue;const stus=studentsOf(lg.cls);if(!stus.length)continue;const keep=new Set();
       for(const t of (lg.tasks||[])){const id="ft_"+lg.id+"_"+t.id;keep.add(id);const miss=(t.missing||[]),hash=JSON.stringify([t.task,miss,t.nobag||[],lg.date]);
         const it=(S.allI||[]).find(i=>i.id===id);if(it&&it.ftHash===hash&&!it.deleted)continue;
         const title="外師："+(t.task||"作業"),who=lg.byName||lg.byEmail||"外師";
-        if(!it){const results={};stus.forEach(s=>results[s.id]=miss.includes(s.id)?{st:"",...((t.nobag||[]).includes(s.id)?{nb:true}:{})}:{st:"done"});
+        if(!it){const results={};const lat=lg.createdAt||Date.now();stus.forEach(s=>{const nb=(t.nobag||[]).includes(s.id);results[s.id]=miss.includes(s.id)?{st:"",...(nb?{nb:true}:{}),log:{[newKey()]:{a:"ft",nb,at:lat,by:lg.by||null}}}:{st:"done"}});
           await Store.set("items",id,{cls:lg.cls,type:"hw",title,date:lg.date,results,fromFT:true,ftBy:who,ftMissing:miss,ftHash:hash,createdAt:Date.now(),createdBy:ME||null})}
         else{const prev=new Set(it.ftMissing||[]),flat={title,date:lg.date,ftMissing:miss,ftHash:hash,deleted:false,updatedAt:Date.now()};
           stus.forEach(s=>{const on=miss.includes(s.id),was=prev.has(s.id),r=(it.results||{})[s.id];
-            if(on&&!was)flat[`results.${s.id}.st`]="";else if(!on&&was&&r&&r.st==="")flat[`results.${s.id}.st`]="done";else if(!r)flat[`results.${s.id}.st`]=on?"":"done";
+            if(on&&!was){flat[`results.${s.id}.st`]="";flat[`results.${s.id}.log.${newKey()}`]={a:"ft",nb:(t.nobag||[]).includes(s.id),at:lg.updatedAt||Date.now(),by:lg.by||null}}else if(!on&&was&&r&&r.st==="")flat[`results.${s.id}.st`]="done";else if(!r)flat[`results.${s.id}.st`]=on?"":"done";
             flat[`results.${s.id}.nb`]=on&&(t.nobag||[]).includes(s.id)?true:null});
           await Store.update("items",id,flat)}}
+      await ftDoneSync(lg,stus);
       for(const it of (S.allI||[]))if(it.fromFT&&!it.deleted&&it.id.startsWith("ft_"+lg.id+"_")&&!keep.has(it.id))await Store.update("items",it.id,{deleted:true,deletedAt:Date.now()})}}
   catch(e){console.warn("ftSync",e)}finally{FT_BUSY=false;if(FT_AGAIN){FT_AGAIN=false;setTimeout(ftSync,500)}}}
 setInterval(()=>{if(S.ftlog)ftSync()},30000);

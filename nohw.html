@@ -59,12 +59,24 @@ input:focus{outline:none;border-color:var(--grape)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-weight:800;opacity:0;transition:.2s;pointer-events:none}
 #toast.on{opacity:1}
 .empty{text-align:center;color:var(--muted);padding:30px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:18px;align-items:start}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}}
+.side{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
+.side h3{margin:0 0 4px;font-size:19px}
+.ow{border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;background:#fff}
+.ow .hd{font-weight:800;font-size:15px}.ow .hd .t{color:var(--muted);font-weight:700}
+.orow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px dashed var(--line)}
+.orow:first-of-type{border-top:0}
+.orow .n{font-weight:800}.orow .s{font-size:13px;color:var(--muted)}
+.btn.ok{background:#e7f8ef;border-color:#9fdcb9;color:#167a45}
+.done .n{color:#167a45}
+.tabs{display:flex;gap:6px;margin:8px 0 2px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header><h1>📝 No Homework Log<small>未交作業登記 · for foreign teachers</small></h1><div class="row"><span class="hint" id="me"></span><button class="btn sm" id="logout" hidden>Sign out</button></div></header>
-  <div id="view"><div class="card empty">Loading…</div></div>
+  <div class="layout"><div id="view"><div class="card empty">Loading…</div></div><aside class="side" id="side"></aside></div>
 </div>
 <div id="toast"></div>
 <script>
@@ -74,7 +86,7 @@ const md=d=>`${Number(d.slice(5,7))}/${Number(d.slice(8,10))}`;
 const newKey=()=>Math.random().toString(36).slice(2,10);
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2400)}
 firebase.initializeApp(window.FIREBASE_CONFIG);const fs=firebase.firestore();try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(_){}const auth=firebase.auth();
-const S={user:null,students:[],logs:[],cls:"",date:today(),tasks:[],editId:null,ready:false,err:""};
+const S={sideTab:"miss",user:null,students:[],logs:[],cls:"",date:today(),tasks:[],editId:null,ready:false,err:""};
 const HIDE_CLS=["國一英文"];
 const classes=()=>[...new Set(S.students.map(s=>s.cls))].filter(c=>!HIDE_CLS.includes(c)).sort((a,b)=>a.localeCompare(b,"zh-Hant",{numeric:true}));
 const stusOf=c=>S.students.filter(s=>s.cls===c).sort((a,b)=>(Number(a.seat)||999)-(Number(b.seat)||999)||a.name.localeCompare(b.name));
@@ -100,8 +112,32 @@ function render(){
   </div>
   <div class="card"><b style="font-size:18px">My recent logs 最近的登記</b>
     <div class="hist" style="margin-top:10px">${mine.length?mine.map(l=>{const n=new Set((l.tasks||[]).flatMap(t=>t.missing||[])).size;return `<div class="hrow"><div><b>${md(l.date)}</b> <span class="tag">${esc(l.cls)}</span> <span class="t">${esc((l.tasks||[]).map(t=>t.task).filter(Boolean).join(" / "))}</span></div><div class="row"><span class="t">${n} student${n===1?"":"s"}</span><button class="btn sm" data-open="${esc(l.cls)}|${l.date}">Open</button></div></div>`}).join(""):`<div class="hint">Nothing yet.</div>`}</div></div>`;
-  sum();
+  sum();renderSide();
 }
+const stuName=id=>S.students.find(s=>s.id===id)?.name||"(student)";
+function cellState(lg,t,sid){const g=(lg.gb||{})[t.id]?.[sid],fd=(lg.ftDone||{})[t.id]?.[sid];
+  if(g&&g.st==="done")return{st:"done",by:g.ft?"you 你":(g.by||"Maggie"),at:g.at,undo:!!(g.ft&&fd)};
+  if(fd)return{st:"done",by:"you 你",at:fd.at,undo:true,pending:true};
+  if(g&&g.st==="ex")return{st:"ex"};
+  return{st:"miss",absent:g&&g.st==="absent",nb:(t.nobag||[]).includes(sid)}}
+const fmtAt=a=>{if(!a)return"";const d=new Date(a);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+function renderSide(){const el=$("#side");if(!el)return;if(!S.user||!S.ready||S.err){el.innerHTML="";return}
+  const logs=S.logs.filter(l=>!l.deleted).slice().sort((a,b)=>b.date.localeCompare(a.date)||a.cls.localeCompare(b.cls));
+  const groups=[];let nMiss=0,nDone=0;
+  logs.forEach(lg=>(lg.tasks||[]).forEach(t=>{const rows=(t.missing||[]).map(sid=>({sid,...cellState(lg,t,sid)}));
+    const miss=rows.filter(r=>r.st==="miss"),done=rows.filter(r=>r.st==="done");nMiss+=miss.length;nDone+=done.length;
+    groups.push({lg,t,miss,done})}));
+  const tab=S.sideTab,list=groups.filter(g=>(tab==="miss"?g.miss:g.done).length);
+  el.innerHTML=`<div class="card"><h3>📋 Still missing 還沒交</h3><div class="hint">Synced with Maggie's gradebook. Tap <b>Done</b> when a student hands it in.<br>和 Maggie 的成績登記簿同步，學生補交後按「Done」。</div>
+    <div class="tabs"><button class="chip" data-stab="miss" aria-pressed="${tab==="miss"}">Missing ${nMiss}</button><button class="chip" data-stab="done" aria-pressed="${tab==="done"}">Done ${nDone}</button></div>
+    ${list.length?list.map(g=>`<div class="ow"><div class="hd">${md(g.lg.date)} <span class="tag">${esc(g.lg.cls)}</span> <span class="t">${esc(g.t.task)}</span></div>
+      ${(tab==="miss"?g.miss:g.done).map(r=>tab==="miss"
+        ?`<div class="orow"><div><div class="n">${esc(stuName(r.sid))}</div><div class="s">${r.absent?"Absent 請假":"Not handed in 未交"}${r.nb?" · 🎒 no bag":""}</div></div><button class="btn sm ok" data-fdone="${g.lg.id}|${g.t.id}|${r.sid}">✓ Done 完成</button></div>`
+        :`<div class="orow done"><div><div class="n">✓ ${esc(stuName(r.sid))}</div><div class="s">by ${esc(r.by)}${r.at?" · "+fmtAt(r.at):""}${r.pending?" · syncing…":""}</div></div>${r.undo?`<button class="btn sm" data-fundo="${g.lg.id}|${g.t.id}|${r.sid}">Undo</button>`:""}</div>`).join("")}</div>`).join("")
+    :`<div class="hint" style="margin-top:12px">${tab==="miss"?"🎉 Nothing missing! 全部都交了":"Nothing yet."}</div>`}</div>`}
+async function setDone(v,on){const[lid,tid,sid]=v.split("|");
+  try{await fs.collection("ftlog").doc(lid).update({[`ftDone.${tid}.${sid}`]:on?{at:Date.now(),by:S.user.uid,name:S.user.displayName||S.user.email}:null});toast(on?`${stuName(sid)} ✓ Done 已完成`:"Undone 已取消")}
+  catch(e){toast(e.code==="permission-denied"?"No permission — please tell Maggie":"Failed, please try again")}}
 function sum(){const e=$("#sum");if(!e)return;const n=new Set(S.tasks.flatMap(t=>t.missing)).size;e.textContent=n?`${n} student(s) marked`:"Nobody marked = everyone handed in"}
 async function save(){const tasks=S.tasks.map(t=>({id:t.id,task:t.task.trim(),missing:t.missing,nobag:(t.nobag||[]).filter(x=>t.missing.includes(x))})).filter(t=>t.task||t.missing.length);
   if(!tasks.length){toast("Please type the homework first");return}
@@ -113,6 +149,9 @@ async function save(){const tasks=S.tasks.map(t=>({id:t.id,task:t.task.trim(),mi
   catch(e){toast(e.code==="permission-denied"?"No permission — please tell Maggie":"Save failed, please try again")}
   finally{b.disabled=false}}
 document.addEventListener("click",e=>{const b=e.target.closest("button,[data-tog]");if(!b)return;
+  if(b.dataset.stab){S.sideTab=b.dataset.stab;return renderSide()}
+  if(b.dataset.fdone)return setDone(b.dataset.fdone,true);
+  if(b.dataset.fundo)return setDone(b.dataset.fundo,false);
   if(b.id==="login"){auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(()=>{});return}
   if(b.id==="logout"){auth.signOut();return}
   if(b.dataset.cls){S.cls=b.dataset.cls;loadForm();return render()}
@@ -130,7 +169,7 @@ auth.onAuthStateChanged(u=>{unsub.forEach(f=>f());unsub=[];S.user=u;S.ready=fals
   let got=0;const done=()=>{if(++got>=2&&!S.ready){S.ready=true;loadForm()}render()};
   const err=e=>{S.err=e&&e.code==="permission-denied"?"This Google account doesn't have access yet. Please ask Maggie to add you. 這個帳號還沒有權限，請聯絡 Maggie。":"Connection problem — please reload. 連線中斷，請重新整理。";render()};
   unsub.push(fs.collection("students").onSnapshot(s=>{S.students=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>!x.deleted&&x.cls);done()},err));
-  unsub.push(fs.collection("ftlog").where("by","==",u.uid).onSnapshot(s=>{S.logs=s.docs.map(d=>({id:d.id,...d.data()}));done()},err));
+  unsub.push(fs.collection("ftlog").where("by","==",u.uid).onSnapshot(s=>{S.logs=s.docs.map(d=>({id:d.id,...d.data()}));if(S.ready&&document.activeElement?.dataset?.task){renderSide();return}done()},err));
 });
 </script>
 </body>
