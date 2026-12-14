@@ -75,7 +75,8 @@ const newKey=()=>Math.random().toString(36).slice(2,10);
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2400)}
 firebase.initializeApp(window.FIREBASE_CONFIG);const fs=firebase.firestore();try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(_){}const auth=firebase.auth();
 const S={user:null,students:[],logs:[],cls:"",date:today(),tasks:[],editId:null,ready:false,err:""};
-const classes=()=>[...new Set(S.students.map(s=>s.cls))].sort((a,b)=>a.localeCompare(b,"zh-Hant",{numeric:true}));
+const HIDE_CLS=["國一英文"];
+const classes=()=>[...new Set(S.students.map(s=>s.cls))].filter(c=>!HIDE_CLS.includes(c)).sort((a,b)=>a.localeCompare(b,"zh-Hant",{numeric:true}));
 const stusOf=c=>S.students.filter(s=>s.cls===c).sort((a,b)=>(Number(a.seat)||999)-(Number(b.seat)||999)||a.name.localeCompare(b.name));
 const docId=(c,d)=>"ft_"+d.replace(/-/g,"")+"_"+[...c].map(ch=>ch.charCodeAt(0).toString(36)).join("");
 function loadForm(){const l=S.logs.find(x=>x.cls===S.cls&&x.date===S.date);S.editId=l?l.id:null;S.tasks=l?JSON.parse(JSON.stringify(l.tasks||[])):[{id:newKey(),task:"",missing:[],nobag:[]}];if(!S.tasks.length)S.tasks=[{id:newKey(),task:"",missing:[],nobag:[]}]}
