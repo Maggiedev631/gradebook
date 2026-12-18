@@ -1771,6 +1771,8 @@ document.addEventListener("keydown",e=>{
   if((e.key==="Enter"||e.key==="Tab")&&e.target.dataset.sc){const ins=[...document.querySelectorAll("[data-sc]")],i=ins.indexOf(e.target),n=ins[e.shiftKey&&e.key==="Tab"?i-1:i+1];
     if(n){e.preventDefault();n.focus();n.select()}else if(e.key==="Enter"){e.preventDefault();e.target.blur()}}
   if(e.key==="Enter"&&e.target.id==="qaScore"){e.preventDefault();doQA($("[data-qago=makeup]")?"makeup":"score");return}
+  if(e.key==="Escape"){const ms=[...document.querySelectorAll(".modal")].filter(m=>!m.hidden&&m.id!=="qa"&&m.id!=="ap");const m=ms[ms.length-1];
+    if(m){e.preventDefault();const c=m.id==="modal"?$("#mNo"):m.querySelector('[aria-label="關閉"],[id$="Close"],[data-close]');if(c)c.click();else m.hidden=true;return}}
   if(e.key==="Escape"&&!$("#qa").hidden){$("#qa").hidden=true}
   if(e.key==="Escape"&&!$("#ap").hidden){$("#ap").hidden=true}
   if(e.key==="Enter"&&e.target.dataset.edit){e.preventDefault();e.target.blur()}
