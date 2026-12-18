@@ -258,11 +258,11 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 .misslist{display:flex;flex-wrap:wrap;gap:5px}
 
 /* 名單 */
-.edit-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 110px auto;gap:8px;align-items:center;padding:5px 0}
+.edit-row{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 110px auto;gap:8px;align-items:center;padding:5px 0}
 .edit-row input{width:100%}
 .edit-row .seatin{text-align:center;font-family:var(--f-num)}
 .edit-head{font-size:12px;letter-spacing:.1em;color:var(--muted);font-weight:700}
-@media (max-width:560px){.edit-row{grid-template-columns:minmax(0,1fr) auto}.edit-row .carein,.edit-row .clsin{grid-column:1/2}.edit-head .hc{display:none}}
+@media (max-width:560px){.edit-row{grid-template-columns:28px minmax(0,1fr) auto}.edit-row .carein,.edit-row .clsin{grid-column:2/3}.edit-head .hc{display:none}}
 
 /* 登入 */
 .login{max-width:440px;margin:40px auto;text-align:center;display:grid;gap:14px;justify-items:center}
@@ -382,7 +382,8 @@ details.newtop form{background:color-mix(in srgb,var(--pink-s) 35%,#fff);border:
 .cat b{font-family:var(--f-num);font-weight:600;opacity:.75;margin-left:2px}
 .cat[aria-pressed="true"]{background:var(--c);color:var(--on)}
 .cat[data-cat=""][aria-pressed="true"]{background:var(--ink);color:#fff}
-.edit-row .contactin{grid-column:1/-2;font-size:13px}
+.edit-row .contactin{grid-column:2/-2;font-size:13px}
+.edit-row .rno{text-align:right;font-family:var(--f-num);font-weight:800;color:var(--muted)}
 .carechip{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:1px 8px;background:var(--mint-s);color:var(--mint);white-space:nowrap}
 .carechip.none{background:var(--sunk);color:var(--muted)}
 .carechip.out{background:var(--orange-s);color:var(--orange);white-space:normal}
@@ -934,7 +935,7 @@ function recordsCsv(){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
 
 function vRoster(){
   const cl=classesList(),stus=S.cls?studentsOf(S.cls):[],ro=S.readOnly;
-  const rows=stus.map(s=>`<div class="edit-row">
+  const rows=stus.map((s,ix)=>`<div class="edit-row"><span class="rno">${ix+1}</span>
      <input type="text" data-k="name-${s.id}" data-keepv="1" data-edit="name" data-id="${s.id}" value="${esc(s.name)}" aria-label="姓名" ${ro?"disabled":""}>
      <input class="carein" type="text" list="careList" placeholder="安親班／班外生" data-k="care-${s.id}" data-keepv="1" data-edit="care" data-id="${s.id}" value="${esc(s.care||"")}" aria-label="安親班" ${ro?"disabled":""}>
      <input class="clsin" type="text" list="clsList" data-k="cls-${s.id}" data-keepv="1" data-edit="cls" data-id="${s.id}" value="${esc(s.cls)}" aria-label="班級" ${ro?"disabled":""}>
@@ -953,7 +954,7 @@ function vRoster(){
       ${S.cls&&!ro?`<button class="btn sm" id="renCls">更改班級名稱</button>`:""}</div>
       <div id="renBox" hidden class="row"><input id="renClsIn" type="text" class="grow" value="${esc(S.cls||"")}" aria-label="新班級名稱"><button class="btn sm primary" id="renClsSave">儲存</button><button class="btn sm" id="renClsCancel">取消</button></div>
       ${stus.length?`<div class="hint">直接點欄位修改姓名、安親班或班級，離開欄位就會儲存。安親班欄位填安親老師或班名；不在安親的學生填「班外生」，可以另外填家長聯絡方式。改班級欄可把學生轉到別班。</div>
-      <div><div class="edit-row edit-head"><span>姓名</span><span class="hc">安親班</span><span class="hc">班級</span><span></span></div>${rows}</div>`:`<div class="empty">左邊輸入班級與姓名即可建立名單</div>`}
+      <div><div class="edit-row edit-head"><span class="rno">#</span><span>姓名</span><span class="hc">安親班</span><span class="hc">班級</span><span></span></div>${rows}</div>`:`<div class="empty">左邊輸入班級與姓名即可建立名單</div>`}
     </section>${safetyHtml(ro)}</div></div>`;
 }
 
